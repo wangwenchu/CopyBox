@@ -21,6 +21,10 @@ impl TextFieldState {
         self.cursor = self.text.chars().count();
     }
 
+    pub fn set_cursor(&mut self, char_idx: usize) {
+        self.cursor = char_idx.min(self.text.chars().count());
+    }
+
     pub fn clear(&mut self) {
         self.text.clear();
         self.cursor = 0;

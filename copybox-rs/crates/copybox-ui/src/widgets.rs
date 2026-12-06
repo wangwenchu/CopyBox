@@ -456,7 +456,7 @@ pub fn draw_text_input(
         st.caret_anchor_dip = (cx, cy1 + 18.0);
     }
 
-    st.push_hit(rect, UiAction::FocusField(field), false);
+    st.push_hit(rect, UiAction::FocusFieldAt(field), false);
 }
 
 pub fn draw_card(

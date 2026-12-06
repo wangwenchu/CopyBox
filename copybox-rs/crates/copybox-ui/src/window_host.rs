@@ -90,7 +90,7 @@ use crate::context_menu::{
     confirm_dialog, pick_folder, pick_open_file, pick_save_file, show_card_context_menu,
     show_tag_assign_menu, show_tag_delete_menu, CardMenuChoice,
 };
-use crate::gfx::{GfxContext, LayeredSurface, ThumbCache};
+use crate::gfx::{FontRole, GfxContext, LayeredSurface, RectF, ThumbCache};
 use crate::pin_window::spawn_pin_image_window;
 use crate::preview_window::PreviewPopup;
 use crate::sidebar_view::render_sidebar;
@@ -1523,6 +1523,57 @@ impl WindowHost {
         self.invalidate();
     }
 
+    fn set_text_cursor_from_click(&mut self, field: FocusedField, px: f32, py: f32, rect: RectF) {
+        let Some(gfx) = self.gfx.as_ref() else { return; };
+        let multiline = matches!(
+            field,
+            FocusedField::Scratchpad | FocusedField::AddTagTemplate | FocusedField::CommonTextEditor
+        );
+        let text_x = rect.x + 10.0 + if field == FocusedField::Search { 20.0 } else { 0.0 };
+        let text_y = if multiline { rect.y + 6.0 } else { rect.y };
+        let role = if multiline { FontRole::Ui12 } else { FontRole::Ui115 };
+        let Some(tf) = self.state.text_field_mut(field) else { return; };
+        let text = tf.text.clone();
+
+        if multiline {
+            let lines: Vec<&str> = text.split('\n').collect();
+            let max_line = lines.len().saturating_sub(1) as isize;
+            let line_idx = (((py - text_y) / 17.0).floor() as isize).clamp(0, max_line) as usize;
+            let mut base = 0usize;
+            for line in lines.iter().take(line_idx) {
+                base += line.chars().count() + 1;
+            }
+            let line = lines[line_idx];
+            let target = (px - text_x).max(0.0);
+            let mut best = 0usize;
+            for (i, (byte_idx, _)) in line.char_indices().enumerate() {
+                if gfx.measure_text_width(&line[..byte_idx], role) <= target {
+                    best = i;
+                } else {
+                    break;
+                }
+            }
+            if gfx.measure_text_width(line, role) <= target {
+                best = line.chars().count();
+            }
+            tf.set_cursor(base + best);
+        } else {
+            let target = (px - text_x).max(0.0);
+            let mut best = 0usize;
+            for (i, (byte_idx, _)) in text.char_indices().enumerate() {
+                if gfx.measure_text_width(&text[..byte_idx], role) <= target {
+                    best = i;
+                } else {
+                    break;
+                }
+            }
+            if gfx.measure_text_width(&text, role) <= target {
+                best = text.chars().count();
+            }
+            tf.set_cursor(best);
+        }
+    }
+
     fn dispatch_action(&mut self, action: UiAction, click_x: f32) {
         let lang = self.state.lang().to_string();
         match action {
@@ -1602,7 +1653,7 @@ impl WindowHost {
                 );
                 return;
             },
-            UiAction::FocusField(f) => {
+            UiAction::FocusField(f) | UiAction::FocusFieldAt(f) => {
                 if self.state.focused == FocusedField::MaxSaveDays
                     && f != FocusedField::MaxSaveDays
                 {
@@ -2832,6 +2883,10 @@ unsafe extern "system" fn main_wnd_proc(
                             h.state.focused = FocusedField::None;
                             h.state.toggle_multi_select_card(ci);
                             h.invalidate();
+                        }
+                        UiAction::FocusFieldAt(field) => {
+                            h.set_text_cursor_from_click(field, dip_x, dip_y, zrect);
+                            h.dispatch_action(UiAction::FocusFieldAt(field), dip_x);
                         }
                         _ => {
                             if let Some(ci) = card_idx {

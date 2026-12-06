@@ -956,7 +956,7 @@ fn draw_sidebar_actions(
         y += 40.0;
     } else {
         for (i, item) in common_texts.iter().enumerate() {
-            let row_r = RectF::new(area.x + pad, y, w, 52.0);
+            let row_r = RectF::new(area.x + pad, y, w, 40.0);
             if row_r.y > area.y + area.h {
                 break;
             }
@@ -969,34 +969,19 @@ fn draw_sidebar_actions(
             } else {
                 item.title.clone()
             };
-            let preview = item
-                .body
-                .lines()
-                .next()
-                .unwrap_or("")
-                .trim()
-                .to_string();
             c.draw_text(
                 &title,
-                RectF::new(row_r.x + 12.0, row_r.y + 6.0, row_r.w - 76.0, 18.0),
+                RectF::new(row_r.x + 12.0, row_r.y + 11.0, row_r.w - 76.0, 18.0),
                 FontRole::Ui115Med,
                 th.text_primary,
                 TextAlign::Left,
                 true,
             );
-            c.draw_text(
-                &preview,
-                RectF::new(row_r.x + 12.0, row_r.y + 26.0, row_r.w - 76.0, 16.0),
-                FontRole::Ui10,
-                th.text_secondary,
-                TextAlign::Left,
-                false,
-            );
             st.push_hit(row_r, UiAction::CopyCommonText(i), true);
 
             if hov {
-                let edit_r = RectF::new(row_r.x + row_r.w - 58.0, row_r.y + 15.0, 22.0, 22.0);
-                let del_r = RectF::new(row_r.x + row_r.w - 30.0, row_r.y + 15.0, 22.0, 22.0);
+                let edit_r = RectF::new(row_r.x + row_r.w - 58.0, row_r.y + 9.0, 22.0, 22.0);
+                let del_r = RectF::new(row_r.x + row_r.w - 30.0, row_r.y + 9.0, 22.0, 22.0);
                 draw_icon_btn(
                     c,
                     st,
@@ -1020,7 +1005,7 @@ fn draw_sidebar_actions(
                     UiAction::DeleteCommonText(i),
                 );
             }
-            y += 58.0;
+            y += 46.0;
         }
     }
 

@@ -63,6 +63,7 @@ pub enum UiAction {
 
     // Search & Filters
     FocusField(FocusedField),
+    FocusFieldAt(FocusedField),
     ClearSearch,
     SelectCategory(String),
     DeleteCustomTag(String),
@@ -449,8 +450,8 @@ impl AppState {
         self.toast.as_ref().map(|(s, _)| s.as_str())
     }
 
-    pub fn active_text_field_mut(&mut self) -> Option<&mut TextFieldState> {
-        match self.focused {
+    pub fn text_field_mut(&mut self, field: FocusedField) -> Option<&mut TextFieldState> {
+        match field {
             FocusedField::Search => Some(&mut self.search_input),
             FocusedField::Scratchpad => Some(&mut self.scratchpad_input),
             FocusedField::Blacklist => Some(&mut self.blacklist_input),
@@ -464,6 +465,10 @@ impl AppState {
             FocusedField::CommonTextEditor => Some(&mut self.common_text_editor_input),
             FocusedField::None => None,
         }
+    }
+
+    pub fn active_text_field_mut(&mut self) -> Option<&mut TextFieldState> {
+        self.text_field_mut(self.focused)
     }
 
     pub fn push_hit_clip(&mut self, rect: RectF) {
