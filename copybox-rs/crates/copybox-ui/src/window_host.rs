@@ -2432,6 +2432,10 @@ impl WindowHost {
                 self.state.settings_mgr.settings.toggle_action_module(module);
                 let _ = self.state.settings_mgr.save();
             }
+            UiAction::MoveActionsModule(module, up) => {
+                self.state.settings_mgr.settings.move_action_module(module, up);
+                let _ = self.state.settings_mgr.save();
+            }
             UiAction::TrimMemoryNow => {
                 self.thumbs.clear();
                 trim_working_set();

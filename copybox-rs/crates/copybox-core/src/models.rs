@@ -9,6 +9,13 @@ pub const ACTION_MODULE_SYSTEM: &str = "system";
 pub const ACTION_MODULE_HARDWARE: &str = "hardware";
 pub const ACTION_MODULE_CUSTOM_ACTIONS: &str = "actions";
 pub const ACTION_MODULE_COMMON_TEXTS: &str = "common_texts";
+pub const DEFAULT_ACTION_MODULE_ORDER: [&str; 5] = [
+    ACTION_MODULE_MEDIA,
+    ACTION_MODULE_SYSTEM,
+    ACTION_MODULE_HARDWARE,
+    ACTION_MODULE_CUSTOM_ACTIONS,
+    ACTION_MODULE_COMMON_TEXTS,
+];
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "PascalCase", default)]
@@ -59,6 +66,7 @@ pub struct AppSettings {
     pub custom_actions: Vec<CustomActionItem>,
     pub common_texts: Vec<CommonTextItem>,
     pub hidden_action_modules: Vec<String>,
+    pub action_module_order: Vec<String>,
 }
 
 impl Default for AppSettings {
@@ -127,6 +135,10 @@ impl Default for AppSettings {
             ],
             common_texts: Vec::new(),
             hidden_action_modules: Vec::new(),
+            action_module_order: DEFAULT_ACTION_MODULE_ORDER
+                .iter()
+                .map(|module| module.to_string())
+                .collect(),
         }
     }
 }
@@ -148,6 +160,37 @@ impl AppSettings {
             self.hidden_action_modules.remove(pos);
         } else {
             self.hidden_action_modules.push(module.to_string());
+        }
+    }
+
+    pub fn normalized_action_module_order(&self) -> Vec<String> {
+        let mut order: Vec<String> = self
+            .action_module_order
+            .iter()
+            .filter(|module| DEFAULT_ACTION_MODULE_ORDER.iter().any(|m| m == module))
+            .cloned()
+            .collect();
+        for module in DEFAULT_ACTION_MODULE_ORDER {
+            if !order.iter().any(|existing| existing == module) {
+                order.push(module.to_string());
+            }
+        }
+        order
+    }
+
+    pub fn move_action_module(&mut self, module: &str, up: bool) {
+        let mut order = self.normalized_action_module_order();
+        if let Some(pos) = order.iter().position(|existing| existing == module) {
+            let new_pos = if up {
+                pos.saturating_sub(1)
+            } else {
+                (pos + 1).min(order.len() - 1)
+            };
+            if new_pos != pos {
+                let moved = order.remove(pos);
+                order.insert(new_pos, moved);
+                self.action_module_order = order;
+            }
         }
     }
 }

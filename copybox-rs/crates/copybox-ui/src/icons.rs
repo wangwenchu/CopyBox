@@ -36,6 +36,8 @@ pub enum IconKind {
     Next,
     CheckSquare,
     LayersPlus,
+    ChevronUp,
+    ChevronDown,
 }
 
 /// Crisp 16x16 monochrome linear icons matching DesignSystem.xaml (zero font glyph fallback issues)
@@ -114,6 +116,14 @@ pub fn draw_icon(c: &Canvas<'_>, icon: IconKind, r: RectF, color: Rgba) {
         IconKind::Plus => {
             line(8.0, 3.2, 8.0, 12.8);
             line(3.2, 8.0, 12.8, 8.0);
+        }
+        IconKind::ChevronUp => {
+            line(3.8, 10.0, 8.0, 5.8);
+            line(8.0, 5.8, 12.2, 10.0);
+        }
+        IconKind::ChevronDown => {
+            line(3.8, 6.0, 8.0, 10.2);
+            line(8.0, 10.2, 12.2, 6.0);
         }
         IconKind::Copy => {
             rect_s(5.2, 5.2, 7.8, 7.8, 1.2);

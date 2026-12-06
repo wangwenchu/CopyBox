@@ -682,8 +682,13 @@ fn draw_sidebar_actions(
     );
     y += 30.0;
 
-    // Now Playing Media Bar
-    if st.media.has_media && st.settings_mgr.settings.action_module_visible(ACTION_MODULE_MEDIA) {
+    let module_order = st.settings_mgr.settings.normalized_action_module_order();
+    for module_id in module_order {
+        // Now Playing Media Bar
+        if module_id == ACTION_MODULE_MEDIA
+            && st.media.has_media
+            && st.settings_mgr.settings.action_module_visible(ACTION_MODULE_MEDIA)
+        {
         let mr = RectF::new(area.x + pad, y, w, 52.0);
         c.fill_rounded(mr, 8.0, th.card_bg);
         c.stroke_rounded(mr.inset(0.5), 8.0, 1.0, th.border);
@@ -754,7 +759,9 @@ fn draw_sidebar_actions(
     }
 
     // Section: System Core Controls
-    if st.settings_mgr.settings.action_module_visible(ACTION_MODULE_SYSTEM) {
+    if module_id == ACTION_MODULE_SYSTEM
+        && st.settings_mgr.settings.action_module_visible(ACTION_MODULE_SYSTEM)
+    {
     c.draw_text(
         tr(&lang, "SidebarCoreActions"),
         RectF::new(area.x + pad + 2.0, y, w, 18.0),
@@ -831,7 +838,9 @@ fn draw_sidebar_actions(
     }
 
     // Hardware Sliders Card (Brightness + Volume)
-    if st.settings_mgr.settings.action_module_visible(ACTION_MODULE_HARDWARE) {
+    if module_id == ACTION_MODULE_HARDWARE
+        && st.settings_mgr.settings.action_module_visible(ACTION_MODULE_HARDWARE)
+    {
     let sl_card = RectF::new(area.x + pad, y, w, 92.0);
     c.fill_rounded(sl_card, 8.0, th.card_bg);
     c.stroke_rounded(sl_card.inset(0.5), 8.0, 1.0, th.border);
@@ -875,7 +884,9 @@ fn draw_sidebar_actions(
     }
 
     // Section: Custom Actions
-    if st.settings_mgr.settings.action_module_visible(ACTION_MODULE_CUSTOM_ACTIONS) {
+    if module_id == ACTION_MODULE_CUSTOM_ACTIONS
+        && st.settings_mgr.settings.action_module_visible(ACTION_MODULE_CUSTOM_ACTIONS)
+    {
     c.draw_text(
         tr(&lang, "SidebarCustomActions"),
         RectF::new(area.x + pad + 2.0, y, w - 70.0, 24.0),
@@ -954,7 +965,9 @@ fn draw_sidebar_actions(
     }
 
     // Section: Common Texts
-    if st.settings_mgr.settings.action_module_visible(ACTION_MODULE_COMMON_TEXTS) {
+    if module_id == ACTION_MODULE_COMMON_TEXTS
+        && st.settings_mgr.settings.action_module_visible(ACTION_MODULE_COMMON_TEXTS)
+    {
     y += 8.0;
     c.draw_text(
         tr(&lang, "CommonTextSectionTitle"),
@@ -1045,6 +1058,7 @@ fn draw_sidebar_actions(
         }
     }
 
+    }
     }
 
     st.pop_hit_clip();
@@ -2139,13 +2153,24 @@ pub fn draw_active_overlay(
                 false,
             );
 
-            let modules = [
-                (tr(&lang, "ActionModuleMedia"), ACTION_MODULE_MEDIA),
-                (tr(&lang, "ActionModuleSystem"), ACTION_MODULE_SYSTEM),
-                (tr(&lang, "ActionModuleHardware"), ACTION_MODULE_HARDWARE),
-                (tr(&lang, "ActionModuleCustomActions"), ACTION_MODULE_CUSTOM_ACTIONS),
-                (tr(&lang, "ActionModuleCommonTexts"), ACTION_MODULE_COMMON_TEXTS),
-            ];
+            let ordered = st.settings_mgr.settings.normalized_action_module_order();
+            let modules: Vec<(String, &'static str)> = ordered
+                .iter()
+                .map(|id| {
+                    let (label, module_id) = match id.as_str() {
+                        ACTION_MODULE_MEDIA => (tr(&lang, "ActionModuleMedia"), ACTION_MODULE_MEDIA),
+                        ACTION_MODULE_SYSTEM => (tr(&lang, "ActionModuleSystem"), ACTION_MODULE_SYSTEM),
+                        ACTION_MODULE_HARDWARE => {
+                            (tr(&lang, "ActionModuleHardware"), ACTION_MODULE_HARDWARE)
+                        }
+                        ACTION_MODULE_CUSTOM_ACTIONS => {
+                            (tr(&lang, "ActionModuleCustomActions"), ACTION_MODULE_CUSTOM_ACTIONS)
+                        }
+                        _ => (tr(&lang, "ActionModuleCommonTexts"), ACTION_MODULE_COMMON_TEXTS),
+                    };
+                    (label.to_string(), module_id)
+                })
+                .collect();
             for (i, (label, module_id)) in modules.iter().enumerate() {
                 let row_r = RectF::new(
                     mr.x + 16.0,
@@ -2153,16 +2178,42 @@ pub fn draw_active_overlay(
                     mw - 32.0,
                     32.0,
                 );
+                let toggle_r = RectF::new(row_r.x, row_r.y, row_r.w - 60.0, row_r.h);
                 let checked = st.settings_mgr.settings.action_module_visible(module_id);
                 draw_toggle_row(
                     c,
                     st,
                     th,
-                    row_r,
+                    toggle_r,
                     label,
                     checked,
                     hover_pt,
                     UiAction::ToggleActionsModule(*module_id),
+                );
+
+                let up_r = RectF::new(row_r.x + row_r.w - 56.0, row_r.y + 5.0, 22.0, 22.0);
+                let down_r = RectF::new(row_r.x + row_r.w - 28.0, row_r.y + 5.0, 22.0, 22.0);
+                draw_icon_btn(
+                    c,
+                    st,
+                    th,
+                    up_r,
+                    IconKind::ChevronUp,
+                    false,
+                    false,
+                    hover_pt.map(|(x, y)| up_r.contains(x, y)).unwrap_or(false),
+                    UiAction::MoveActionsModule(*module_id, true),
+                );
+                draw_icon_btn(
+                    c,
+                    st,
+                    th,
+                    down_r,
+                    IconKind::ChevronDown,
+                    false,
+                    false,
+                    hover_pt.map(|(x, y)| down_r.contains(x, y)).unwrap_or(false),
+                    UiAction::MoveActionsModule(*module_id, false),
                 );
             }
 

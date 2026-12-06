@@ -122,6 +122,7 @@ pub enum UiAction {
     SaveCommonText,
     OpenActionsModulesOverlay,
     ToggleActionsModule(&'static str),
+    MoveActionsModule(&'static str, bool),
     SliderBrightness,
     SliderVolume,
     ToggleVolumeMute,
