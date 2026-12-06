@@ -20,8 +20,9 @@ use copybox_win::clipboard::{
     detach_clipboard_listener, get_clipboard_text, set_clipboard_text, ClipboardGuard,
 };
 use copybox_win::hotkey::{
-    parse_main_hotkey, register_hotkey, try_parse_hotkey_gesture, unregister_hotkey,
-    CUSTOM_ACTION_HOTKEY_BASE, EXT_BATCH_HOTKEY_ID, MAIN_HOTKEY_ID,
+    parse_main_hotkey, register_compat_alt_v_hotkey, register_extra_win_v_hotkey, register_hotkey,
+    try_parse_hotkey_gesture, unregister_hotkey, ALT_V_HOTKEY_ID, CUSTOM_ACTION_HOTKEY_BASE,
+    EXT_BATCH_HOTKEY_ID, MAIN_HOTKEY_ID, WIN_V_HOTKEY_ID,
 };
 use copybox_win::media::{control_media, query_current_media, MediaAction, MediaInfo};
 use copybox_win::memory::{get_formatted_memory_usage, trim_working_set};
@@ -506,6 +507,8 @@ impl WindowHost {
 
     fn register_all_hotkeys(&mut self) {
         unregister_hotkey(self.hwnd, MAIN_HOTKEY_ID);
+        unregister_hotkey(self.hwnd, WIN_V_HOTKEY_ID);
+        unregister_hotkey(self.hwnd, ALT_V_HOTKEY_ID);
         unregister_hotkey(self.hwnd, EXT_BATCH_HOTKEY_ID);
         for i in 0..self.registered_custom_hotkeys {
             unregister_hotkey(self.hwnd, CUSTOM_ACTION_HOTKEY_BASE + i as i32);
@@ -515,6 +518,9 @@ impl WindowHost {
         let s = &self.state.settings_mgr.settings;
         let (mods, vk) = parse_main_hotkey(&s.hotkey_modifiers, &s.hotkey_key);
         let _ = register_hotkey(self.hwnd, MAIN_HOTKEY_ID, mods, vk);
+        // Win+V 与 Alt+V 同时作为呼出键；任一被系统占用或已设为主热键时静默跳过
+        let _ = register_extra_win_v_hotkey(self.hwnd, mods, vk);
+        let _ = register_compat_alt_v_hotkey(self.hwnd, mods, vk);
         // External multi-copy batch collector toggle: Ctrl+Alt+C
         let _ = register_hotkey(
             self.hwnd,
@@ -541,8 +547,7 @@ impl WindowHost {
             );
             t.update_tooltip(&tip);
         } else {
-            let s = &self.state.settings_mgr.settings;
-            t.update_tooltip(&format!("CopyBox ({}+{})", s.hotkey_modifiers, s.hotkey_key));
+            t.update_tooltip("CopyBox (Win+V / Alt+V)");
         }
     }
 
@@ -2438,7 +2443,7 @@ unsafe extern "system" fn main_wnd_proc(
         WM_HOTKEY => {
             if let Some(h) = get_host(hwnd) {
                 let id = wparam.0 as i32;
-                if id == MAIN_HOTKEY_ID {
+                if id == MAIN_HOTKEY_ID || id == WIN_V_HOTKEY_ID || id == ALT_V_HOTKEY_ID {
                     h.toggle_window();
                 } else if id == EXT_BATCH_HOTKEY_ID {
                     h.toggle_external_batch();
@@ -3092,6 +3097,8 @@ unsafe extern "system" fn main_wnd_proc(
             detach_clipboard_listener(hwnd);
             if let Some(h) = get_host(hwnd) {
                 unregister_hotkey(hwnd, MAIN_HOTKEY_ID);
+                unregister_hotkey(hwnd, WIN_V_HOTKEY_ID);
+                unregister_hotkey(hwnd, ALT_V_HOTKEY_ID);
                 unregister_hotkey(hwnd, EXT_BATCH_HOTKEY_ID);
                 for i in 0..h.registered_custom_hotkeys {
                     unregister_hotkey(hwnd, CUSTOM_ACTION_HOTKEY_BASE + i as i32);

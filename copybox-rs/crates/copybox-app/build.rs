@@ -15,7 +15,8 @@ fn main() {
     let out_dir = PathBuf::from(env::var("OUT_DIR").expect("OUT_DIR"));
     let res_obj = out_dir.join("copybox_res.o");
 
-    let status = Command::new("windres")
+    let windres = env::var("WINDRES").unwrap_or_else(|_| "windres".to_string());
+    let status = Command::new(&windres)
         .args([
             "-i",
             "app.rc",

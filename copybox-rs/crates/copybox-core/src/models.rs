@@ -53,7 +53,7 @@ impl Default for AppSettings {
         Self {
             follow_app_directory: true,
             storage_directory: String::new(),
-            hotkey_modifiers: "Alt".to_string(),
+            hotkey_modifiers: "Win".to_string(),
             hotkey_key: "V".to_string(),
             window_mode: "Sidebar".to_string(),
             close_action: "MinimizeToTray".to_string(),

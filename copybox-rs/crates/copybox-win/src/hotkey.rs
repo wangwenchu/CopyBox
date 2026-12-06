@@ -7,6 +7,8 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 pub const MAIN_HOTKEY_ID: i32 = 9001;
 pub const SIDEBAR_HOTKEY_ID: i32 = 9002;
 pub const EXT_BATCH_HOTKEY_ID: i32 = 9003;
+pub const WIN_V_HOTKEY_ID: i32 = 9004;
+pub const ALT_V_HOTKEY_ID: i32 = 9005;
 pub const CUSTOM_ACTION_HOTKEY_BASE: i32 = 9100;
 
 pub fn try_parse_hotkey_gesture(gesture: &str) -> Option<(u32, u32)> {
@@ -103,6 +105,25 @@ pub fn vk_from_key_name(raw: &str) -> Option<u32> {
 
 pub fn register_hotkey(hwnd: HWND, id: i32, mods: u32, vk: u32) -> bool {
     unsafe { RegisterHotKey(hwnd, id, HOT_KEY_MODIFIERS(mods | MOD_NOREPEAT.0), vk).is_ok() }
+}
+
+/// 额外注册 Win+V 作为呼出热键。
+/// 若用户已把主热键设成 Win+V 则跳过，避免重复注册；
+/// 系统占用 Win+V（如开启剪贴板历史）时注册失败属于预期，此时 Alt+V 仍可呼出。
+pub fn register_extra_win_v_hotkey(hwnd: HWND, main_mods: u32, main_vk: u32) -> bool {
+    if (main_mods & MOD_WIN.0) != 0 && main_vk == b'V' as u32 {
+        return false;
+    }
+    register_hotkey(hwnd, WIN_V_HOTKEY_ID, MOD_WIN.0, b'V' as u32)
+}
+
+/// 固定注册 Alt+V 作为兼容热键（v4.1.0 及之前用户的肌肉记忆）。
+/// 若用户已把主热键设成 Alt+V 则跳过，避免重复注册。
+pub fn register_compat_alt_v_hotkey(hwnd: HWND, main_mods: u32, main_vk: u32) -> bool {
+    if (main_mods & MOD_ALT.0) != 0 && main_vk == b'V' as u32 {
+        return false;
+    }
+    register_hotkey(hwnd, ALT_V_HOTKEY_ID, MOD_ALT.0, b'V' as u32)
 }
 
 pub fn unregister_hotkey(hwnd: HWND, id: i32) {
