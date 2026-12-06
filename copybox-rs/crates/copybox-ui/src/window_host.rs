@@ -2424,6 +2424,14 @@ impl WindowHost {
                 self.state.overlay = ActiveOverlay::None;
                 self.state.focused = FocusedField::None;
             }
+            UiAction::OpenActionsModulesOverlay => {
+                self.state.overlay = ActiveOverlay::ActionsModules;
+                self.state.focused = FocusedField::None;
+            }
+            UiAction::ToggleActionsModule(module) => {
+                self.state.settings_mgr.settings.toggle_action_module(module);
+                let _ = self.state.settings_mgr.save();
+            }
             UiAction::TrimMemoryNow => {
                 self.thumbs.clear();
                 trim_working_set();

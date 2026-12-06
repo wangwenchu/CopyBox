@@ -21,6 +21,7 @@ pub struct ProfileBackupPackage {
     pub pinned_and_tagged_snippets: Vec<ClipboardItem>,
     pub custom_actions: Vec<CustomActionItem>,
     pub common_texts: Vec<CommonTextItem>,
+    pub hidden_action_modules: Vec<String>,
     pub deduplicate_on_copy: bool,
     pub max_history_count: i32,
     pub max_save_days: i32,
@@ -41,6 +42,7 @@ impl Default for ProfileBackupPackage {
             pinned_and_tagged_snippets: Vec::new(),
             custom_actions: Vec::new(),
             common_texts: Vec::new(),
+            hidden_action_modules: Vec::new(),
             deduplicate_on_copy: true,
             max_history_count: 1000,
             max_save_days: 1,
@@ -70,6 +72,7 @@ pub fn export_package(
         pinned_and_tagged_snippets: snippets,
         custom_actions: s.custom_actions.clone(),
         common_texts: s.common_texts.clone(),
+        hidden_action_modules: s.hidden_action_modules.clone(),
         deduplicate_on_copy: s.deduplicate_on_copy,
         max_history_count: s.max_history_count,
         max_save_days: s.max_save_days,
@@ -140,6 +143,7 @@ pub fn import_package(
         }
     }
 
+    settings_mgr.settings.hidden_action_modules = pkg.hidden_action_modules;
     settings_mgr.settings.deduplicate_on_copy = pkg.deduplicate_on_copy;
     settings_mgr.settings.max_history_count = pkg.max_history_count;
     settings_mgr.settings.max_save_days = normalize_max_save_days(pkg.max_save_days);

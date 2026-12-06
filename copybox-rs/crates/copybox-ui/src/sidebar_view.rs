@@ -1,5 +1,8 @@
 use copybox_core::i18n::{tr, tr_fmt1, tr_fmt2, tr_fmt3};
-use copybox_core::models::ClipboardItem;
+use copybox_core::models::{
+    ClipboardItem, ACTION_MODULE_COMMON_TEXTS, ACTION_MODULE_CUSTOM_ACTIONS,
+    ACTION_MODULE_HARDWARE, ACTION_MODULE_MEDIA, ACTION_MODULE_SYSTEM,
+};
 use copybox_core::theme::Rgba;
 
 use crate::gfx::{Canvas, FontRole, RectF, TextAlign};
@@ -99,7 +102,11 @@ pub fn render_sidebar(
         );
     } else {
         // Tactile segmented button capsule for [Clipboard | Actions] with full half-zone hitboxes
-        let right_tools_w = 118.0;
+        let right_tools_w = if st.sidebar_view == SidebarView::Clipboard {
+            148.0
+        } else {
+            118.0
+        };
         let seg_r = RectF::new(10.0, 7.0, (dip_w - right_tools_w - 14.0).max(142.0), 32.0);
         c.fill_rounded(seg_r, 8.0, th.input_bg);
         c.stroke_rounded(seg_r.inset(0.5), 8.0, 1.0, th.border);
@@ -176,7 +183,21 @@ pub fn render_sidebar(
         let pin_r = RectF::new(set_r.x - gap - bs, btn_y, bs, bs);
         let thm_r = RectF::new(pin_r.x - gap - bs, btn_y, bs, bs);
         let lan_r = RectF::new(thm_r.x - gap - bs, btn_y, bs, bs);
+        let clear_r = RectF::new(lan_r.x - gap - bs, btn_y, bs, bs);
 
+        if st.sidebar_view == SidebarView::Clipboard {
+            draw_icon_btn(
+                c,
+                st,
+                &th,
+                clear_r,
+                IconKind::Trash,
+                false,
+                true,
+                hover_pt.map(|(x, y)| clear_r.contains(x, y)).unwrap_or(false),
+                UiAction::ClearHistoryConfirm,
+            );
+        }
         draw_icon_btn(
             c,
             st,
@@ -638,8 +659,31 @@ fn draw_sidebar_actions(
     c.push_clip(area);
     st.push_hit_clip(area);
 
+    c.draw_text(
+        tr(&lang, "ActionsLayoutTitle"),
+        RectF::new(area.x + pad + 2.0, y, w - 76.0, 20.0),
+        FontRole::Ui105,
+        th.text_secondary,
+        TextAlign::Left,
+        true,
+    );
+    let manage_r = RectF::new(area.x + pad + w - 74.0, y, 74.0, 22.0);
+    draw_pill_btn(
+        c,
+        st,
+        th,
+        manage_r,
+        tr(&lang, "ActionsManageModules"),
+        false,
+        false,
+        false,
+        hover_pt.map(|(x, y)| manage_r.contains(x, y)).unwrap_or(false),
+        UiAction::OpenActionsModulesOverlay,
+    );
+    y += 30.0;
+
     // Now Playing Media Bar
-    if st.media.has_media {
+    if st.media.has_media && st.settings_mgr.settings.action_module_visible(ACTION_MODULE_MEDIA) {
         let mr = RectF::new(area.x + pad, y, w, 52.0);
         c.fill_rounded(mr, 8.0, th.card_bg);
         c.stroke_rounded(mr.inset(0.5), 8.0, 1.0, th.border);
@@ -710,6 +754,7 @@ fn draw_sidebar_actions(
     }
 
     // Section: System Core Controls
+    if st.settings_mgr.settings.action_module_visible(ACTION_MODULE_SYSTEM) {
     c.draw_text(
         tr(&lang, "SidebarCoreActions"),
         RectF::new(area.x + pad + 2.0, y, w, 18.0),
@@ -782,24 +827,11 @@ fn draw_sidebar_actions(
         st.push_hit(tr_rect, act, true);
     }
     y += 2.0 * (tile_h + gap) + 2.0;
-
-    // Clear system clipboard sleek button
-    let clr_clip_r = RectF::new(area.x + pad, y, w, 30.0);
-    draw_pill_btn(
-        c,
-        st,
-        th,
-        clr_clip_r,
-        tr(&lang, "TileClearClip"),
-        false,
-        false,
-        false,
-        hover_pt.map(|(x, y)| clr_clip_r.contains(x, y)).unwrap_or(false),
-        UiAction::SysClearClipboard,
-    );
-    y += 38.0;
+    y += 6.0;
+    }
 
     // Hardware Sliders Card (Brightness + Volume)
+    if st.settings_mgr.settings.action_module_visible(ACTION_MODULE_HARDWARE) {
     let sl_card = RectF::new(area.x + pad, y, w, 92.0);
     c.fill_rounded(sl_card, 8.0, th.card_bg);
     c.stroke_rounded(sl_card.inset(0.5), 8.0, 1.0, th.border);
@@ -840,8 +872,10 @@ fn draw_sidebar_actions(
         true,
     );
     y += 102.0;
+    }
 
     // Section: Custom Actions
+    if st.settings_mgr.settings.action_module_visible(ACTION_MODULE_CUSTOM_ACTIONS) {
     c.draw_text(
         tr(&lang, "SidebarCustomActions"),
         RectF::new(area.x + pad + 2.0, y, w - 70.0, 24.0),
@@ -917,8 +951,10 @@ fn draw_sidebar_actions(
     }
     st.pop_hit_clip();
     c.pop_clip();
+    }
 
     // Section: Common Texts
+    if st.settings_mgr.settings.action_module_visible(ACTION_MODULE_COMMON_TEXTS) {
     y += 8.0;
     c.draw_text(
         tr(&lang, "CommonTextSectionTitle"),
@@ -1007,6 +1043,8 @@ fn draw_sidebar_actions(
             }
             y += 46.0;
         }
+    }
+
     }
 
     st.pop_hit_clip();
@@ -2069,6 +2107,77 @@ pub fn draw_active_overlay(
                 false,
                 hover_pt.map(|(x, y)| save_r.contains(x, y)).unwrap_or(false),
                 UiAction::AddActionSave,
+            );
+        }
+        ActiveOverlay::ActionsModules => {
+            let mw = (bounds.w - 36.0).clamp(280.0, 360.0);
+            let mh = 300.0;
+            let mr = RectF::new(
+                bounds.x + (bounds.w - mw) * 0.5,
+                bounds.y + (bounds.h - mh) * 0.5,
+                mw,
+                mh,
+            );
+            c.fill_rounded(mr, 12.0, th.spec.surface.with_alpha(252));
+            c.stroke_rounded(mr.inset(0.5), 12.0, 1.0, th.border);
+            st.push_hit(mr, UiAction::FocusField(FocusedField::None), false);
+
+            c.draw_text(
+                tr(&lang, "ActionsModulesTitle"),
+                RectF::new(mr.x + 16.0, mr.y + 14.0, mw - 32.0, 22.0),
+                FontRole::Title13Semi,
+                th.text_primary,
+                TextAlign::Left,
+                true,
+            );
+            c.draw_text(
+                tr(&lang, "ActionsModulesHint"),
+                RectF::new(mr.x + 16.0, mr.y + 40.0, mw - 32.0, 16.0),
+                FontRole::Ui10,
+                th.text_secondary,
+                TextAlign::Left,
+                false,
+            );
+
+            let modules = [
+                (tr(&lang, "ActionModuleMedia"), ACTION_MODULE_MEDIA),
+                (tr(&lang, "ActionModuleSystem"), ACTION_MODULE_SYSTEM),
+                (tr(&lang, "ActionModuleHardware"), ACTION_MODULE_HARDWARE),
+                (tr(&lang, "ActionModuleCustomActions"), ACTION_MODULE_CUSTOM_ACTIONS),
+                (tr(&lang, "ActionModuleCommonTexts"), ACTION_MODULE_COMMON_TEXTS),
+            ];
+            for (i, (label, module_id)) in modules.iter().enumerate() {
+                let row_r = RectF::new(
+                    mr.x + 16.0,
+                    mr.y + 64.0 + i as f32 * 36.0,
+                    mw - 32.0,
+                    32.0,
+                );
+                let checked = st.settings_mgr.settings.action_module_visible(module_id);
+                draw_toggle_row(
+                    c,
+                    st,
+                    th,
+                    row_r,
+                    label,
+                    checked,
+                    hover_pt,
+                    UiAction::ToggleActionsModule(*module_id),
+                );
+            }
+
+            let done_r = RectF::new(mr.x + mw - 78.0, mr.y + mh - 42.0, 62.0, 28.0);
+            draw_pill_btn(
+                c,
+                st,
+                th,
+                done_r,
+                tr(&lang, "BtnDone"),
+                false,
+                true,
+                false,
+                hover_pt.map(|(x, y)| done_r.contains(x, y)).unwrap_or(false),
+                UiAction::OverlayCancel,
             );
         }
         ActiveOverlay::CommonTextEditor => {

@@ -196,7 +196,19 @@ pub fn render_centered(
     let note_r = RectF::new(dip_w - pad - btn_w, y, btn_w, 32.0);
     let ext_r = RectF::new(note_r.x - btn_gap - btn_w, y, btn_w, 32.0);
     let multi_r = RectF::new(ext_r.x - btn_gap - btn_w, y, btn_w, 32.0);
+    let clear_r = RectF::new(multi_r.x - btn_gap - btn_w, y, btn_w, 32.0);
 
+    draw_icon_btn(
+        c,
+        st,
+        &th,
+        clear_r,
+        IconKind::Trash,
+        false,
+        true,
+        hover_pt.map(|(x, y)| clear_r.contains(x, y)).unwrap_or(false),
+        UiAction::ClearHistoryConfirm,
+    );
     let multi_active = st.multi_select_mode || !st.selected_card_ids.is_empty();
     draw_icon_btn(
         c,
@@ -233,7 +245,7 @@ pub fn render_centered(
     );
 
     let pills_x = search_r.x + search_r.w + 12.0;
-    let pills_r = RectF::new(pills_x, y + 4.0, (multi_r.x - 10.0 - pills_x).max(80.0), 24.0);
+    let pills_r = RectF::new(pills_x, y + 4.0, (clear_r.x - 10.0 - pills_x).max(80.0), 24.0);
     draw_category_pills(c, st, &th, pills_r, hover_pt);
     y += 42.0;
 

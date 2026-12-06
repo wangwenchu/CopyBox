@@ -4,6 +4,12 @@ use uuid::Uuid;
 
 pub const MAX_SAVE_DAYS_LIMIT: i32 = 3650;
 
+pub const ACTION_MODULE_MEDIA: &str = "media";
+pub const ACTION_MODULE_SYSTEM: &str = "system";
+pub const ACTION_MODULE_HARDWARE: &str = "hardware";
+pub const ACTION_MODULE_CUSTOM_ACTIONS: &str = "actions";
+pub const ACTION_MODULE_COMMON_TEXTS: &str = "common_texts";
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "PascalCase", default)]
 pub struct AppSettings {
@@ -52,6 +58,7 @@ pub struct AppSettings {
 
     pub custom_actions: Vec<CustomActionItem>,
     pub common_texts: Vec<CommonTextItem>,
+    pub hidden_action_modules: Vec<String>,
 }
 
 impl Default for AppSettings {
@@ -119,6 +126,28 @@ impl Default for AppSettings {
                 },
             ],
             common_texts: Vec::new(),
+            hidden_action_modules: Vec::new(),
+        }
+    }
+}
+
+impl AppSettings {
+    pub fn action_module_visible(&self, module: &str) -> bool {
+        !self
+            .hidden_action_modules
+            .iter()
+            .any(|hidden| hidden == module)
+    }
+
+    pub fn toggle_action_module(&mut self, module: &str) {
+        if let Some(pos) = self
+            .hidden_action_modules
+            .iter()
+            .position(|hidden| hidden == module)
+        {
+            self.hidden_action_modules.remove(pos);
+        } else {
+            self.hidden_action_modules.push(module.to_string());
         }
     }
 }

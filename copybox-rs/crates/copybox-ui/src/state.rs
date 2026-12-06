@@ -29,6 +29,7 @@ pub enum ActiveOverlay {
     AddTag,
     AddAction,
     CommonTextEditor,
+    ActionsModules,
     CenteredSettings,
 }
 
@@ -119,6 +120,8 @@ pub enum UiAction {
     DeleteCommonText(usize),
     OpenAddCommonTextOverlay,
     SaveCommonText,
+    OpenActionsModulesOverlay,
+    ToggleActionsModule(&'static str),
     SliderBrightness,
     SliderVolume,
     ToggleVolumeMute,
