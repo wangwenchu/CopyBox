@@ -10,7 +10,9 @@ use copybox_core::i18n::{tr, tr_fmt1, tr_fmt2};
 use copybox_core::lan_crypto::sha256_hex;
 use copybox_core::lan_sync::{LanEvent, LanSyncServer, DEFAULT_HTTP_PORT};
 use copybox_core::macros::{extract_input_prompts, has_input_prompts};
-use copybox_core::models::{ClipboardItem, CustomActionItem};
+use copybox_core::models::{
+    normalize_max_save_days, ClipboardItem, CommonTextItem, CustomActionItem,
+};
 use copybox_core::profile_backup::{export_package, import_package};
 use copybox_core::qrcode::encode_to_matrix;
 use copybox_core::settings::SettingsManager;
@@ -245,6 +247,7 @@ const TIMER_HW_SYNC: usize = 3;
 const TIMER_IDLE_TRIM: usize = 5;
 const TIMER_CLICK_OUTSIDE: usize = 6;
 const TIMER_HOVER_PREVIEW: usize = 7;
+const TIMER_RETENTION_PRUNE: usize = 8;
 
 const SIDEBAR_DIP_W: f32 = 360.0;
 const CENTERED_DIP_W: f32 = 860.0;
@@ -1206,6 +1209,7 @@ impl WindowHost {
             .state
             .db
             .prune_old_items_and_orphan_images(s.max_history_count);
+        let _ = self.state.db.prune_expired(s.max_save_days);
 
         // Broadcast to LAN encrypted peers if active & text
         if !item.is_image() && !item.is_file() {
@@ -1241,6 +1245,33 @@ impl WindowHost {
             self.invalidate();
         }
         self.collect_external_batch_item(item);
+    }
+
+    fn prune_expired_now(&mut self, notify: bool) {
+        let days = self.state.settings_mgr.settings.max_save_days;
+        let Ok(deleted) = self.state.db.prune_expired(days) else {
+            return;
+        };
+
+        if deleted > 0 {
+            if self.visible {
+                self.state.reload_all();
+                self.invalidate();
+            } else {
+                self.db_dirty = true;
+            }
+        }
+
+        if notify {
+            let lang = self.state.lang().to_string();
+            let msg = if deleted > 0 {
+                tr_fmt1(&lang, "ToastRetentionPruned", deleted)
+            } else {
+                tr(&lang, "ToastRetentionUpdated").to_string()
+            };
+            self.state.set_toast(msg);
+            self.invalidate();
+        }
     }
 
     fn resolve_template_inputs(&mut self, item: &ClipboardItem) -> Option<Option<HashMap<String, String>>> {
@@ -1572,6 +1603,11 @@ impl WindowHost {
                 return;
             },
             UiAction::FocusField(f) => {
+                if self.state.focused == FocusedField::MaxSaveDays
+                    && f != FocusedField::MaxSaveDays
+                {
+                    self.dispatch_action(UiAction::ApplyMaxSaveDays, 0.0);
+                }
                 self.state.focused = f;
             }
             UiAction::ClearSearch => {
@@ -1923,6 +1959,38 @@ impl WindowHost {
                 self.state.overlay = ActiveOverlay::AddAction;
                 self.state.focused = FocusedField::AddActionName;
             }
+            UiAction::CopyCommonText(idx) => {
+                if let Some(item) = self.state.settings_mgr.settings.common_texts.get(idx).cloned() {
+                    let text = item.copy_text();
+                    if !text.is_empty() {
+                        self.state.clip_guard.suppress_internal(1200);
+                        if set_clipboard_text(&text) {
+                            play_copy_cue(&self.state.settings_mgr.settings);
+                            self.state.set_toast(tr(&lang, "ToastCommonTextCopied"));
+                        }
+                    }
+                }
+            }
+            UiAction::EditCommonText(idx) => {
+                if let Some(item) = self.state.settings_mgr.settings.common_texts.get(idx) {
+                    self.state.common_text_editor_input.set_text(item.editor_text());
+                    self.state.editing_common_text_index = Some(idx);
+                    self.state.overlay = ActiveOverlay::CommonTextEditor;
+                    self.state.focused = FocusedField::CommonTextEditor;
+                }
+            }
+            UiAction::DeleteCommonText(idx) => {
+                if idx < self.state.settings_mgr.settings.common_texts.len() {
+                    self.state.settings_mgr.settings.common_texts.remove(idx);
+                    let _ = self.state.settings_mgr.save();
+                }
+            }
+            UiAction::OpenAddCommonTextOverlay => {
+                self.state.common_text_editor_input.clear();
+                self.state.editing_common_text_index = None;
+                self.state.overlay = ActiveOverlay::CommonTextEditor;
+                self.state.focused = FocusedField::CommonTextEditor;
+            }
             UiAction::SliderBrightness
             | UiAction::SliderVolume
             | UiAction::SliderOpacity
@@ -2058,6 +2126,45 @@ impl WindowHost {
                 let _ = self.state.db.prune_old_items_and_orphan_images(n);
                 self.state.reload_all();
             }
+            UiAction::SetMaxSaveDays(days) => {
+                let days = normalize_max_save_days(days);
+                let is_custom = !matches!(days, 1 | 3 | 7);
+                {
+                    let s = &mut self.state.settings_mgr.settings;
+                    s.max_save_days = days;
+                    if is_custom {
+                        s.custom_save_days = days;
+                    }
+                }
+                self.state.max_save_days_input.set_text(days.to_string());
+                let _ = self.state.settings_mgr.save();
+                if is_custom {
+                    self.state.focused = FocusedField::MaxSaveDays;
+                }
+                self.prune_expired_now(true);
+            }
+            UiAction::ApplyMaxSaveDays => {
+                let fallback = self.state.settings_mgr.settings.max_save_days;
+                let days = self
+                    .state
+                    .max_save_days_input
+                    .text
+                    .trim()
+                    .parse::<i32>()
+                    .map(normalize_max_save_days)
+                    .unwrap_or(fallback);
+                {
+                    let s = &mut self.state.settings_mgr.settings;
+                    s.max_save_days = days;
+                    if !matches!(days, 1 | 3 | 7) {
+                        s.custom_save_days = days;
+                    }
+                }
+                self.state.max_save_days_input.set_text(days.to_string());
+                let _ = self.state.settings_mgr.save();
+                self.state.focused = FocusedField::None;
+                self.prune_expired_now(true);
+            }
             UiAction::SetCloseAction(a) => {
                 self.state.settings_mgr.settings.close_action = a.to_string();
                 let _ = self.state.settings_mgr.save();
@@ -2191,6 +2298,7 @@ impl WindowHost {
             UiAction::LanHideOverlay | UiAction::OverlayCancel => {
                 self.state.overlay = ActiveOverlay::None;
                 self.state.focused = FocusedField::None;
+                self.state.editing_common_text_index = None;
             }
             UiAction::LanStopService => {
                 if let Some(mut srv) = self.state.lan_server.take() {
@@ -2241,6 +2349,30 @@ impl WindowHost {
                 self.state.overlay = ActiveOverlay::None;
                 self.state.focused = FocusedField::None;
             }
+            UiAction::SaveCommonText => {
+                let raw = self.state.common_text_editor_input.text.clone();
+                let mut item = CommonTextItem::from_editor_text(&raw);
+                if item.title.trim().is_empty() {
+                    item.title = tr(&lang, "CommonTextUntitled").to_string();
+                }
+                if item.body.trim().is_empty() {
+                    self.state.set_toast(tr(&lang, "CommonTextBodyRequired"));
+                } else {
+                    if let Some(idx) = self.state.editing_common_text_index {
+                        if let Some(existing) = self.state.settings_mgr.settings.common_texts.get_mut(idx) {
+                            item.id = existing.id.clone();
+                            *existing = item;
+                        }
+                    } else {
+                        self.state.settings_mgr.settings.common_texts.push(item);
+                    }
+                    let _ = self.state.settings_mgr.save();
+                    self.state.set_toast(tr(&lang, "ToastCommonTextSaved"));
+                }
+                self.state.editing_common_text_index = None;
+                self.state.overlay = ActiveOverlay::None;
+                self.state.focused = FocusedField::None;
+            }
             UiAction::TrimMemoryNow => {
                 self.thumbs.clear();
                 trim_working_set();
@@ -2278,6 +2410,19 @@ impl WindowHost {
                 self.state.settings_mgr.settings.custom_privacy_blacklist =
                     self.state.blacklist_input.text.clone();
                 let _ = self.state.settings_mgr.save();
+            }
+            FocusedField::MaxSaveDays => {
+                let digits: String = self
+                    .state
+                    .max_save_days_input
+                    .text
+                    .chars()
+                    .filter(|c| c.is_ascii_digit())
+                    .take(4)
+                    .collect();
+                if digits != self.state.max_save_days_input.text {
+                    self.state.max_save_days_input.set_text(digits);
+                }
             }
             _ => {}
         }
@@ -2541,6 +2686,7 @@ unsafe extern "system" fn main_wnd_proc(
                     }
                     TIMER_CLICK_OUTSIDE => h.poll_click_outside(),
                     TIMER_HOVER_PREVIEW => h.show_pending_hover_preview(),
+                    TIMER_RETENTION_PRUNE => h.prune_expired_now(false),
                     _ => {}
                 }
             }
@@ -2695,7 +2841,11 @@ unsafe extern "system" fn main_wnd_proc(
                         }
                     }
                 } else {
-                    h.state.focused = FocusedField::None;
+                    if h.state.focused == FocusedField::MaxSaveDays {
+                        h.dispatch_action(UiAction::ApplyMaxSaveDays, 0.0);
+                    } else {
+                        h.state.focused = FocusedField::None;
+                    }
                     h.invalidate();
                 }
             }
@@ -2773,9 +2923,15 @@ unsafe extern "system" fn main_wnd_proc(
                 let step = -delta * 46.0;
                 let in_settings = (h.is_sidebar() && h.state.sidebar_view == SidebarView::Settings)
                     || h.state.overlay == ActiveOverlay::CenteredSettings;
+                let in_actions = h.is_sidebar()
+                    && h.state.sidebar_view == SidebarView::Actions
+                    && h.state.overlay == ActiveOverlay::None;
                 if in_settings {
                     h.state.settings_scroll_y = (h.state.settings_scroll_y + step)
                         .clamp(0.0, h.state.settings_max_scroll);
+                } else if in_actions {
+                    h.state.actions_scroll_y = (h.state.actions_scroll_y + step)
+                        .clamp(0.0, h.state.actions_max_scroll);
                 } else if let Some((_, py)) = h.hover_pt {
                     // Horizontal scroll pills row when wheeling over y in [88..118]
                     if h.is_sidebar()
@@ -2840,7 +2996,9 @@ unsafe extern "system" fn main_wnd_proc(
                         if let Some(clip) = get_clipboard_text() {
                             let is_multi = matches!(
                                 h.state.focused,
-                                FocusedField::Scratchpad | FocusedField::AddTagTemplate
+                                FocusedField::Scratchpad
+                                    | FocusedField::AddTagTemplate
+                                    | FocusedField::CommonTextEditor
                             );
                             let ins = if is_multi {
                                 clip
@@ -2862,6 +3020,7 @@ unsafe extern "system" fn main_wnd_proc(
                             FocusedField::AddActionName => FocusedField::AddActionCmd,
                             FocusedField::AddActionCmd => FocusedField::AddActionHotkey,
                             FocusedField::AddActionHotkey => FocusedField::AddActionName,
+                            FocusedField::CommonTextEditor => FocusedField::CommonTextEditor,
                             other => other,
                         };
                         h.invalidate();
@@ -2875,7 +3034,9 @@ unsafe extern "system" fn main_wnd_proc(
                                 }
                                 return LRESULT(0);
                             }
-                            FocusedField::Scratchpad | FocusedField::AddTagTemplate => {
+                            FocusedField::Scratchpad
+                            | FocusedField::AddTagTemplate
+                            | FocusedField::CommonTextEditor => {
                                 if let Some(f) = h.state.active_text_field_mut() {
                                     f.insert_char('\n');
                                 }
@@ -2890,6 +3051,10 @@ unsafe extern "system" fn main_wnd_proc(
                             | FocusedField::AddActionCmd
                             | FocusedField::AddActionHotkey => {
                                 h.dispatch_action(UiAction::AddActionSave, 0.0);
+                                return LRESULT(0);
+                            }
+                            FocusedField::MaxSaveDays => {
+                                h.dispatch_action(UiAction::ApplyMaxSaveDays, 0.0);
                                 return LRESULT(0);
                             }
                             _ => return LRESULT(0),
@@ -2995,6 +3160,9 @@ unsafe extern "system" fn main_wnd_proc(
             if let Some(h) = get_host(hwnd) {
                 if h.state.focused != FocusedField::None {
                     if let Some(ch) = char::from_u32(wparam.0 as u32) {
+                        if h.state.focused == FocusedField::MaxSaveDays && !ch.is_ascii_digit() {
+                            return LRESULT(0);
+                        }
                         if !ch.is_control() {
                             if let Some(f) = h.state.active_text_field_mut() {
                                 if f.insert_char(ch) {
@@ -3135,6 +3303,7 @@ unsafe extern "system" fn main_wnd_proc(
                 let _ = KillTimer(hwnd, TIMER_IDLE_TRIM);
                 let _ = KillTimer(hwnd, TIMER_CLICK_OUTSIDE);
                 let _ = KillTimer(hwnd, TIMER_HOVER_PREVIEW);
+                let _ = KillTimer(hwnd, TIMER_RETENTION_PRUNE);
                 stop_vsync_anim_pacer();
                 h.uninstall_outside_mouse_hook();
                 h.preview_popup.destroy();
@@ -3295,6 +3464,7 @@ pub fn run_app(
         let clip_ok = attach_clipboard_listener(hwnd);
         host.register_all_hotkeys();
         let _ = SetTimer(hwnd, TIMER_EDGE_POLL, 50, None);
+        let _ = SetTimer(hwnd, TIMER_RETENTION_PRUNE, 3_600_000, None);
 
         // Start cleanly in hidden/idle state + schedule post-shell-init trim
         trim_working_set();

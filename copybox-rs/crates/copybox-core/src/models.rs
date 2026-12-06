@@ -1,6 +1,8 @@
-use chrono::{DateTime, Local, NaiveDateTime, TimeZone};
+use chrono::{DateTime, Duration, Local, NaiveDateTime, TimeZone};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
+
+pub const MAX_SAVE_DAYS_LIMIT: i32 = 3650;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "PascalCase", default)]
@@ -28,6 +30,8 @@ pub struct AppSettings {
     pub deduplicate_on_copy: bool,
     pub auto_convert_image_to_web_p: bool,
     pub max_history_count: i32,
+    pub max_save_days: i32,
+    pub custom_save_days: i32,
     pub start_with_windows: bool,
     pub portable_mode: bool,
 
@@ -47,6 +51,7 @@ pub struct AppSettings {
     pub scratchpad_content: String,
 
     pub custom_actions: Vec<CustomActionItem>,
+    pub common_texts: Vec<CommonTextItem>,
 }
 
 impl Default for AppSettings {
@@ -70,6 +75,8 @@ impl Default for AppSettings {
             deduplicate_on_copy: true,
             auto_convert_image_to_web_p: false,
             max_history_count: 1000,
+            max_save_days: 1,
+            custom_save_days: 14,
             start_with_windows: false,
             portable_mode: true,
             enable_fullscreen_dnd: true,
@@ -111,6 +118,7 @@ impl Default for AppSettings {
                     hotkey: String::new(),
                 },
             ],
+            common_texts: Vec::new(),
         }
     }
 }
@@ -136,6 +144,50 @@ impl Default for CustomActionItem {
             activate_existing_instance: true,
             hotkey: String::new(),
         }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "PascalCase", default)]
+pub struct CommonTextItem {
+    pub id: String,
+    pub title: String,
+    pub body: String,
+}
+
+impl Default for CommonTextItem {
+    fn default() -> Self {
+        Self {
+            id: Uuid::new_v4().simple().to_string(),
+            title: String::new(),
+            body: String::new(),
+        }
+    }
+}
+
+impl CommonTextItem {
+    pub fn from_editor_text(raw: &str) -> Self {
+        let normalized = raw.trim_start_matches('\u{feff}').replace("\r\n", "\n");
+        let mut parts = normalized.splitn(2, '\n');
+        let first = parts.next().unwrap_or("").trim();
+        let rest = parts.next().unwrap_or("").trim_start_matches('\n');
+        let (title, body) = match first.strip_prefix('#') {
+            Some(t) => (t.trim().to_string(), rest.to_string()),
+            None => (first.to_string(), rest.to_string()),
+        };
+        Self {
+            id: Uuid::new_v4().simple().to_string(),
+            title,
+            body,
+        }
+    }
+
+    pub fn editor_text(&self) -> String {
+        format!("#{}\n{}", self.title, self.body)
+    }
+
+    pub fn copy_text(&self) -> String {
+        self.body.clone()
     }
 }
 
@@ -236,6 +288,15 @@ pub struct DbStats {
     pub pinned_count: i64,
     pub image_count: i64,
     pub images_size_bytes: u64,
+}
+
+pub fn normalize_max_save_days(days: i32) -> i32 {
+    days.clamp(1, MAX_SAVE_DAYS_LIMIT)
+}
+
+pub fn max_save_days_cutoff(days: i32) -> String {
+    let cutoff = Local::now() - Duration::days(normalize_max_save_days(days) as i64);
+    cutoff.to_rfc3339_opts(chrono::SecondsFormat::AutoSi, false)
 }
 
 pub fn now_iso_string() -> String {

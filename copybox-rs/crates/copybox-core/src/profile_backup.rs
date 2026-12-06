@@ -5,7 +5,10 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 
 use crate::database::DatabaseService;
-use crate::models::{now_iso_string, ClipboardItem, CustomActionItem, CustomTagItem};
+use crate::models::{
+    normalize_max_save_days, now_iso_string, ClipboardItem, CommonTextItem, CustomActionItem,
+    CustomTagItem,
+};
 use crate::settings::SettingsManager;
 use crate::APP_VERSION;
 
@@ -17,8 +20,11 @@ pub struct ProfileBackupPackage {
     pub custom_tags: Vec<CustomTagItem>,
     pub pinned_and_tagged_snippets: Vec<ClipboardItem>,
     pub custom_actions: Vec<CustomActionItem>,
+    pub common_texts: Vec<CommonTextItem>,
     pub deduplicate_on_copy: bool,
     pub max_history_count: i32,
+    pub max_save_days: i32,
+    pub custom_save_days: i32,
     pub custom_privacy_blacklist: String,
     pub theme_mode: String,
     pub backdrop_material: String,
@@ -34,8 +40,11 @@ impl Default for ProfileBackupPackage {
             custom_tags: Vec::new(),
             pinned_and_tagged_snippets: Vec::new(),
             custom_actions: Vec::new(),
+            common_texts: Vec::new(),
             deduplicate_on_copy: true,
             max_history_count: 1000,
+            max_save_days: 1,
+            custom_save_days: 14,
             custom_privacy_blacklist: String::new(),
             theme_mode: "Dark".to_string(),
             backdrop_material: "Default".to_string(),
@@ -60,8 +69,11 @@ pub fn export_package(
         custom_tags: tags,
         pinned_and_tagged_snippets: snippets,
         custom_actions: s.custom_actions.clone(),
+        common_texts: s.common_texts.clone(),
         deduplicate_on_copy: s.deduplicate_on_copy,
         max_history_count: s.max_history_count,
+        max_save_days: s.max_save_days,
+        custom_save_days: s.custom_save_days,
         custom_privacy_blacklist: s.custom_privacy_blacklist.clone(),
         theme_mode: s.theme_mode.clone(),
         backdrop_material: s.backdrop_material.clone(),
@@ -109,8 +121,29 @@ pub fn import_package(
         }
     }
 
+    let mut existing_common_text_keys: HashSet<String> = settings_mgr
+        .settings
+        .common_texts
+        .iter()
+        .map(|x| format!("{}|{}", x.title.trim().to_lowercase(), x.body.as_str()))
+        .collect();
+    for mut ct in pkg.common_texts {
+        if ct.title.trim().is_empty() && ct.body.trim().is_empty() {
+            continue;
+        }
+        if ct.title.trim().is_empty() {
+            ct.title = "Untitled".to_string();
+        }
+        let key = format!("{}|{}", ct.title.trim().to_lowercase(), ct.body.as_str());
+        if existing_common_text_keys.insert(key) {
+            settings_mgr.settings.common_texts.push(ct);
+        }
+    }
+
     settings_mgr.settings.deduplicate_on_copy = pkg.deduplicate_on_copy;
     settings_mgr.settings.max_history_count = pkg.max_history_count;
+    settings_mgr.settings.max_save_days = normalize_max_save_days(pkg.max_save_days);
+    settings_mgr.settings.custom_save_days = normalize_max_save_days(pkg.custom_save_days);
     if !pkg.custom_privacy_blacklist.trim().is_empty() {
         settings_mgr.settings.custom_privacy_blacklist = pkg.custom_privacy_blacklist;
     }

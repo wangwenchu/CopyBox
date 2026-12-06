@@ -28,6 +28,7 @@ pub enum ActiveOverlay {
     LanSync,
     AddTag,
     AddAction,
+    CommonTextEditor,
     CenteredSettings,
 }
 
@@ -37,12 +38,14 @@ pub enum FocusedField {
     Search,
     Scratchpad,
     Blacklist,
+    MaxSaveDays,
     AddTagName,
     AddTagIcon,
     AddTagTemplate,
     AddActionName,
     AddActionCmd,
     AddActionHotkey,
+    CommonTextEditor,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -110,6 +113,11 @@ pub enum UiAction {
     RunCustomAction(usize),
     DeleteCustomAction(usize),
     OpenAddActionOverlay,
+    CopyCommonText(usize),
+    EditCommonText(usize),
+    DeleteCommonText(usize),
+    OpenAddCommonTextOverlay,
+    SaveCommonText,
     SliderBrightness,
     SliderVolume,
     ToggleVolumeMute,
@@ -137,6 +145,8 @@ pub enum UiAction {
     ToggleIgnorePwdManagers,
     ToggleDeduplicate,
     SetMaxHistory(i32),
+    SetMaxSaveDays(i32),
+    ApplyMaxSaveDays,
     SetCloseAction(&'static str),
     SetDoubleClickAction(&'static str),
     ToggleHideOnDeactivate,
@@ -202,6 +212,7 @@ pub struct AppState {
     pub scratchpad_input: TextFieldState,
     pub scratchpad_expanded: bool,
     pub blacklist_input: TextFieldState,
+    pub max_save_days_input: TextFieldState,
 
     // Add Tag modal fields
     pub add_tag_name: TextFieldState,
@@ -214,11 +225,17 @@ pub struct AppState {
     pub add_action_hotkey: TextFieldState,
     pub add_action_activate: bool,
 
+    // Common Text editor fields
+    pub common_text_editor_input: TextFieldState,
+    pub editing_common_text_index: Option<usize>,
+
     // Scroll offsets
     pub list_scroll_y: f32,
     pub list_max_scroll: f32,
     pub settings_scroll_y: f32,
     pub settings_max_scroll: f32,
+    pub actions_scroll_y: f32,
+    pub actions_max_scroll: f32,
     pub pills_scroll_x: f32,
     pub pills_max_scroll: f32,
 
@@ -259,6 +276,7 @@ impl AppState {
         let scratch = settings_mgr.settings.scratchpad_content.clone();
         let scratch_expanded = !scratch.is_empty();
         let blacklist = settings_mgr.settings.custom_privacy_blacklist.clone();
+        let max_save_days = settings_mgr.settings.max_save_days.to_string();
 
         let mut st = Self {
             settings_mgr,
@@ -287,6 +305,7 @@ impl AppState {
             scratchpad_input: TextFieldState::new(scratch),
             scratchpad_expanded: scratch_expanded,
             blacklist_input: TextFieldState::new(blacklist),
+            max_save_days_input: TextFieldState::new(max_save_days),
             add_tag_name: TextFieldState::new(""),
             add_tag_icon: TextFieldState::new("#"),
             add_tag_template: TextFieldState::new(""),
@@ -294,10 +313,14 @@ impl AppState {
             add_action_cmd: TextFieldState::new(""),
             add_action_hotkey: TextFieldState::new(""),
             add_action_activate: true,
+            common_text_editor_input: TextFieldState::new(""),
+            editing_common_text_index: None,
             list_scroll_y: 0.0,
             list_max_scroll: 0.0,
             settings_scroll_y: 0.0,
             settings_max_scroll: 0.0,
+            actions_scroll_y: 0.0,
+            actions_max_scroll: 0.0,
             pills_scroll_x: 0.0,
             pills_max_scroll: 0.0,
             dragging_slider: None,
@@ -431,12 +454,14 @@ impl AppState {
             FocusedField::Search => Some(&mut self.search_input),
             FocusedField::Scratchpad => Some(&mut self.scratchpad_input),
             FocusedField::Blacklist => Some(&mut self.blacklist_input),
+            FocusedField::MaxSaveDays => Some(&mut self.max_save_days_input),
             FocusedField::AddTagName => Some(&mut self.add_tag_name),
             FocusedField::AddTagIcon => Some(&mut self.add_tag_icon),
             FocusedField::AddTagTemplate => Some(&mut self.add_tag_template),
             FocusedField::AddActionName => Some(&mut self.add_action_name),
             FocusedField::AddActionCmd => Some(&mut self.add_action_cmd),
             FocusedField::AddActionHotkey => Some(&mut self.add_action_hotkey),
+            FocusedField::CommonTextEditor => Some(&mut self.common_text_editor_input),
             FocusedField::None => None,
         }
     }

@@ -7,7 +7,7 @@ use std::time::{Duration, SystemTime};
 use rusqlite::{params, Connection, OptionalExtension, Row};
 use uuid::Uuid;
 
-use crate::models::{now_iso_string, ClipboardItem, CustomTagItem, DbStats};
+use crate::models::{max_save_days_cutoff, now_iso_string, ClipboardItem, CustomTagItem, DbStats};
 
 pub struct DatabaseService {
     inner: Mutex<DbInner>,
@@ -270,6 +270,20 @@ impl DatabaseService {
                 params![max_non_protected],
             )?;
         }
+        cleanup_orphan_images(&guard.conn, &guard.storage_dir);
+        Ok(deleted)
+    }
+
+    pub fn prune_expired(&self, max_save_days: i32) -> rusqlite::Result<usize> {
+        let cutoff = max_save_days_cutoff(max_save_days);
+        let guard = self.inner.lock().unwrap();
+        let deleted = guard.conn.execute(
+            "DELETE FROM ClipboardItems
+             WHERE julianday(CreatedAt) < julianday(?1)
+               AND IsPinned = 0
+               AND (CustomTag IS NULL OR CustomTag = '')",
+            params![cutoff],
+        )?;
         cleanup_orphan_images(&guard.conn, &guard.storage_dir);
         Ok(deleted)
     }

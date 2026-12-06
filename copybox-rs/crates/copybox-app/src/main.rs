@@ -87,6 +87,9 @@ fn main() {
             return;
         }
     };
+    if !self_test {
+        let _ = db.prune_expired(settings_mgr.settings.max_save_days);
+    }
 
     unsafe {
         let _ = OleInitialize(None);

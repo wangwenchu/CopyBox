@@ -632,7 +632,11 @@ fn draw_sidebar_actions(
     let lang = st.lang().to_string();
     let pad = 12.0;
     let w = area.w - pad * 2.0;
-    let mut y = area.y + 12.0;
+    let start_y = area.y + 12.0 - st.actions_scroll_y;
+    let mut y = start_y;
+
+    c.push_clip(area);
+    st.push_hit_clip(area);
 
     // Now Playing Media Bar
     if st.media.has_media {
@@ -913,6 +917,119 @@ fn draw_sidebar_actions(
     }
     st.pop_hit_clip();
     c.pop_clip();
+
+    // Section: Common Texts
+    y += 8.0;
+    c.draw_text(
+        tr(&lang, "CommonTextSectionTitle"),
+        RectF::new(area.x + pad + 2.0, y, w - 70.0, 24.0),
+        FontRole::Ui105,
+        th.text_secondary,
+        TextAlign::Left,
+        true,
+    );
+    let ct_add_r = RectF::new(area.x + pad + w - 58.0, y, 58.0, 24.0);
+    draw_pill_btn(
+        c,
+        st,
+        th,
+        ct_add_r,
+        &format!("+ {}", tr(&lang, "CommonTextAdd")),
+        false,
+        false,
+        false,
+        hover_pt.map(|(x, y)| ct_add_r.contains(x, y)).unwrap_or(false),
+        UiAction::OpenAddCommonTextOverlay,
+    );
+    y += 30.0;
+
+    let common_texts = st.settings_mgr.settings.common_texts.clone();
+    if common_texts.is_empty() {
+        c.draw_text(
+            tr(&lang, "CommonTextPlaceholder"),
+            RectF::new(area.x + pad + 2.0, y, w - 4.0, 32.0),
+            FontRole::Ui10,
+            th.text_secondary,
+            TextAlign::Left,
+            false,
+        );
+        y += 40.0;
+    } else {
+        for (i, item) in common_texts.iter().enumerate() {
+            let row_r = RectF::new(area.x + pad, y, w, 52.0);
+            if row_r.y > area.y + area.h {
+                break;
+            }
+            let hov = hover_pt.map(|(x, y)| row_r.contains(x, y)).unwrap_or(false);
+            c.fill_rounded(row_r, 7.0, if hov { th.card_hover } else { th.card_bg });
+            c.stroke_rounded(row_r.inset(0.5), 7.0, 1.0, th.border);
+
+            let title = if item.title.trim().is_empty() {
+                tr(&lang, "CommonTextUntitled").to_string()
+            } else {
+                item.title.clone()
+            };
+            let preview = item
+                .body
+                .lines()
+                .next()
+                .unwrap_or("")
+                .trim()
+                .to_string();
+            c.draw_text(
+                &title,
+                RectF::new(row_r.x + 12.0, row_r.y + 6.0, row_r.w - 76.0, 18.0),
+                FontRole::Ui115Med,
+                th.text_primary,
+                TextAlign::Left,
+                true,
+            );
+            c.draw_text(
+                &preview,
+                RectF::new(row_r.x + 12.0, row_r.y + 26.0, row_r.w - 76.0, 16.0),
+                FontRole::Ui10,
+                th.text_secondary,
+                TextAlign::Left,
+                false,
+            );
+            st.push_hit(row_r, UiAction::CopyCommonText(i), true);
+
+            if hov {
+                let edit_r = RectF::new(row_r.x + row_r.w - 58.0, row_r.y + 15.0, 22.0, 22.0);
+                let del_r = RectF::new(row_r.x + row_r.w - 30.0, row_r.y + 15.0, 22.0, 22.0);
+                draw_icon_btn(
+                    c,
+                    st,
+                    th,
+                    edit_r,
+                    IconKind::Note,
+                    false,
+                    false,
+                    hover_pt.map(|(x, y)| edit_r.contains(x, y)).unwrap_or(false),
+                    UiAction::EditCommonText(i),
+                );
+                draw_icon_btn(
+                    c,
+                    st,
+                    th,
+                    del_r,
+                    IconKind::Trash,
+                    false,
+                    true,
+                    hover_pt.map(|(x, y)| del_r.contains(x, y)).unwrap_or(false),
+                    UiAction::DeleteCommonText(i),
+                );
+            }
+            y += 58.0;
+        }
+    }
+
+    st.pop_hit_clip();
+    c.pop_clip();
+    let total_content_h = y - start_y;
+    st.actions_max_scroll = (total_content_h - area.h).max(0.0);
+    st.actions_scroll_y = st.actions_scroll_y.clamp(0.0, st.actions_max_scroll);
+    draw_scrollbar(c, th, area, st.actions_scroll_y, st.actions_max_scroll);
 }
 
 /// Shared Settings scroll view used by both SidebarWindow and CenteredWindow overlay.
@@ -1349,6 +1466,98 @@ pub fn draw_settings_content(
         hover_in,
     );
     y += 34.0;
+
+    let retention_days = s.max_save_days.max(1);
+    let custom_retention = !matches!(retention_days, 1 | 3 | 7);
+    let custom_days = if matches!(s.custom_save_days, 1 | 3 | 7) {
+        14
+    } else {
+        s.custom_save_days
+    };
+    c.draw_text(
+        tr(&lang, "MaxSaveDaysLabel"),
+        RectF::new(area.x + pad + 2.0, y, w, 18.0),
+        FontRole::Ui105,
+        th.text_secondary,
+        TextAlign::Left,
+        true,
+    );
+    y += 22.0;
+    draw_segmented(
+        c,
+        st,
+        th,
+        RectF::new(area.x + pad, y, w, 26.0),
+        &[
+            (
+                tr(&lang, "MaxSaveDays1"),
+                retention_days == 1,
+                UiAction::SetMaxSaveDays(1),
+            ),
+            (
+                tr(&lang, "MaxSaveDays3"),
+                retention_days == 3,
+                UiAction::SetMaxSaveDays(3),
+            ),
+            (
+                tr(&lang, "MaxSaveDays7"),
+                retention_days == 7,
+                UiAction::SetMaxSaveDays(7),
+            ),
+            (
+                tr(&lang, "MaxSaveDaysCustom"),
+                custom_retention,
+                UiAction::SetMaxSaveDays(custom_days),
+            ),
+        ],
+        hover_in,
+    );
+    y += 32.0;
+
+    if custom_retention {
+        let input_w = (w - 72.0).max(80.0);
+        let days_state = st.max_save_days_input.clone();
+        draw_text_input(
+            c,
+            st,
+            th,
+            RectF::new(area.x + pad, y, input_w, 28.0),
+            FocusedField::MaxSaveDays,
+            &days_state,
+            tr(&lang, "MaxSaveDaysPlaceholder"),
+            None,
+            false,
+        );
+        let apply_r = RectF::new(
+            area.x + pad + input_w + 8.0,
+            y,
+            (w - input_w - 8.0).max(48.0),
+            28.0,
+        );
+        draw_pill_btn(
+            c,
+            st,
+            th,
+            apply_r,
+            tr(&lang, "ApplyRetention"),
+            false,
+            true,
+            false,
+            hover_in.map(|(x, y)| apply_r.contains(x, y)).unwrap_or(false),
+            UiAction::ApplyMaxSaveDays,
+        );
+        y += 38.0;
+    }
+
+    c.draw_text(
+        tr(&lang, "RetentionHint"),
+        RectF::new(area.x + pad + 2.0, y, w, 16.0),
+        FontRole::Ui105,
+        th.text_secondary,
+        TextAlign::Left,
+        true,
+    );
+    y += 20.0;
 
     draw_segmented(
         c,
@@ -1875,6 +2084,81 @@ pub fn draw_active_overlay(
                 false,
                 hover_pt.map(|(x, y)| save_r.contains(x, y)).unwrap_or(false),
                 UiAction::AddActionSave,
+            );
+        }
+        ActiveOverlay::CommonTextEditor => {
+            let mw = (bounds.w - 36.0).clamp(280.0, 420.0);
+            let mh = (bounds.h - 48.0).clamp(240.0, 340.0);
+            let mr = RectF::new(
+                bounds.x + (bounds.w - mw) * 0.5,
+                bounds.y + (bounds.h - mh) * 0.5,
+                mw,
+                mh,
+            );
+            c.fill_rounded(mr, 12.0, th.spec.surface.with_alpha(252));
+            c.stroke_rounded(mr.inset(0.5), 12.0, 1.0, th.border);
+            st.push_hit(mr, UiAction::FocusField(FocusedField::None), false);
+
+            let title = if st.editing_common_text_index.is_some() {
+                tr(&lang, "CommonTextEditorEdit")
+            } else {
+                tr(&lang, "CommonTextEditorNew")
+            };
+            c.draw_text(
+                title,
+                RectF::new(mr.x + 16.0, mr.y + 14.0, mw - 32.0, 22.0),
+                FontRole::Title13Semi,
+                th.text_primary,
+                TextAlign::Left,
+                true,
+            );
+            c.draw_text(
+                tr(&lang, "CommonTextPlaceholder"),
+                RectF::new(mr.x + 16.0, mr.y + 40.0, mw - 32.0, 16.0),
+                FontRole::Ui10,
+                th.text_secondary,
+                TextAlign::Left,
+                false,
+            );
+
+            let editor_s = st.common_text_editor_input.clone();
+            draw_text_input(
+                c,
+                st,
+                th,
+                RectF::new(mr.x + 16.0, mr.y + 62.0, mw - 32.0, mh - 112.0),
+                FocusedField::CommonTextEditor,
+                &editor_s,
+                tr(&lang, "CommonTextPlaceholder"),
+                None,
+                true,
+            );
+
+            let cancel_r = RectF::new(mr.x + mw - 148.0, mr.y + mh - 42.0, 62.0, 28.0);
+            let save_r = RectF::new(mr.x + mw - 78.0, mr.y + mh - 42.0, 62.0, 28.0);
+            draw_pill_btn(
+                c,
+                st,
+                th,
+                cancel_r,
+                tr(&lang, "BtnCancel"),
+                false,
+                false,
+                false,
+                hover_pt.map(|(x, y)| cancel_r.contains(x, y)).unwrap_or(false),
+                UiAction::OverlayCancel,
+            );
+            draw_pill_btn(
+                c,
+                st,
+                th,
+                save_r,
+                tr(&lang, "BtnSaveTag"),
+                false,
+                true,
+                false,
+                hover_pt.map(|(x, y)| save_r.contains(x, y)).unwrap_or(false),
+                UiAction::SaveCommonText,
             );
         }
         ActiveOverlay::None | ActiveOverlay::CenteredSettings => {}

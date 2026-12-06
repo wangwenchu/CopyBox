@@ -209,6 +209,62 @@ mod tests {
     }
 
     #[test]
+    fn test_common_text_editor_roundtrip() {
+        let item = models::CommonTextItem::from_editor_text("#周报模板\n第一行\n第二行");
+        assert_eq!(item.title, "周报模板");
+        assert_eq!(item.body, "第一行\n第二行");
+        assert_eq!(item.copy_text(), "第一行\n第二行");
+        assert_eq!(item.editor_text(), "#周报模板\n第一行\n第二行");
+    }
+
+    #[test]
+    fn test_retention_prune_expired_items() {
+        assert_eq!(models::normalize_max_save_days(0), 1);
+        assert_eq!(models::normalize_max_save_days(99_999), 3650);
+
+        let dir = temp_dir("retention");
+        let db = DatabaseService::open(&dir).unwrap();
+        let old = (chrono::Local::now() - chrono::Duration::days(10)).to_rfc3339();
+
+        let mut expired = ClipboardItem {
+            item_type: "Text".to_string(),
+            content: "expired ordinary".to_string(),
+            summary: "old".to_string(),
+            created_at: old.clone(),
+            ..Default::default()
+        };
+        db.insert_item(&mut expired).unwrap();
+
+        let mut pinned = ClipboardItem {
+            item_type: "Text".to_string(),
+            content: "expired pinned".to_string(),
+            summary: "old pinned".to_string(),
+            created_at: old,
+            is_pinned: true,
+            ..Default::default()
+        };
+        db.insert_item(&mut pinned).unwrap();
+
+        let mut fresh = ClipboardItem {
+            item_type: "Text".to_string(),
+            content: "fresh ordinary".to_string(),
+            summary: "fresh".to_string(),
+            ..Default::default()
+        };
+        db.insert_item(&mut fresh).unwrap();
+
+        let deleted = db.prune_expired(7).unwrap();
+        assert!(deleted >= 1);
+
+        let items = db.get_recent_items("", "all", 100).unwrap();
+        assert!(items.iter().any(|x| x.content == "expired pinned" && x.is_pinned));
+        assert!(items.iter().any(|x| x.content == "fresh ordinary"));
+        assert!(!items.iter().any(|x| x.content == "expired ordinary"));
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn test_qrcode_and_lan_crypto_and_http_server() {
         let qr = qrcode::encode_to_matrix("http://192.168.1.10:28560/?t=abcd1234");
         assert!(qr.size >= 25);
