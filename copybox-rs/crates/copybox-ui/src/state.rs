@@ -131,6 +131,7 @@ pub enum UiAction {
     SetBackdrop(&'static str),
     ToggleSoundEffects,
     ToggleFullscreenDnd,
+    ToggleHideTrayIcon,
     ToggleManualDnd,
     ToggleAutoMask,
     ToggleIgnorePwdManagers,

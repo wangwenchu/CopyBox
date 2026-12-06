@@ -33,6 +33,7 @@ pub struct AppSettings {
 
     pub enable_fullscreen_dnd: bool,
     pub is_manual_dnd_mode: bool,
+    pub hide_tray_icon: bool,
     pub dock_edge: String,
     pub sidebar_height_percent: i32,
     pub sidebar_vertical_align: String,
@@ -73,6 +74,7 @@ impl Default for AppSettings {
             portable_mode: true,
             enable_fullscreen_dnd: true,
             is_manual_dnd_mode: false,
+            hide_tray_icon: false,
             dock_edge: "Right".to_string(),
             sidebar_height_percent: 100,
             sidebar_vertical_align: "Center".to_string(),

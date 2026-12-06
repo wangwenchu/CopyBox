@@ -294,6 +294,7 @@ struct WindowHost {
     thumbs: ThumbCache,
     state: AppState,
     tray: Option<TrayIcon>,
+    tray_icon: Option<HICON>,
     mode_styled_centered: bool,
     last_layered_ok: bool,
 
@@ -534,6 +535,20 @@ impl WindowHost {
                 let _ = register_hotkey(self.hwnd, CUSTOM_ACTION_HOTKEY_BASE + i as i32, cm, cvk);
             }
             self.registered_custom_hotkeys = i + 1;
+        }
+    }
+
+    /// 按设置显示/隐藏托盘图标；切换后同步一次提示文案。
+    fn sync_tray_visibility(&mut self) {
+        let hidden = self.state.settings_mgr.settings.hide_tray_icon;
+        if hidden {
+            self.tray = None;
+            return;
+        }
+        if self.tray.is_none() {
+            let tip = tr(self.state.lang(), "TrayTooltip").to_string();
+            self.tray = Some(TrayIcon::add(self.hwnd, self.tray_icon, &tip));
+            self.update_tray_tooltip();
         }
     }
 
@@ -2011,6 +2026,12 @@ impl WindowHost {
                 s.enable_fullscreen_dnd = !s.enable_fullscreen_dnd;
                 let _ = self.state.settings_mgr.save();
             }
+            UiAction::ToggleHideTrayIcon => {
+                let s = &mut self.state.settings_mgr.settings;
+                s.hide_tray_icon = !s.hide_tray_icon;
+                let _ = self.state.settings_mgr.save();
+                self.sync_tray_visibility();
+            }
             UiAction::ToggleManualDnd => {
                 let s = &mut self.state.settings_mgr.settings;
                 s.is_manual_dnd_mode = !s.is_manual_dnd_mode;
@@ -2134,6 +2155,7 @@ impl WindowHost {
                     {
                         self.state.reload_all();
                         self.register_all_hotkeys();
+                        self.sync_tray_visibility();
                         self.apply_visual_chrome();
                         self.state
                             .set_toast(tr_fmt2(&lang, "BackupImportDone", tags, snips));
@@ -3202,10 +3224,11 @@ pub fn run_app(
         }
 
         let tooltip = tr(state.lang(), "TrayTooltip").to_string();
-        let tray = if self_test {
+        let tray_icon = app_icon_small.or(app_icon_big);
+        let tray = if self_test || state.settings_mgr.settings.hide_tray_icon {
             None
         } else {
-            Some(TrayIcon::add(hwnd, app_icon_small.or(app_icon_big), &tooltip))
+            Some(TrayIcon::add(hwnd, tray_icon, &tooltip))
         };
 
         let init_dpi_scale = get_target_monitor_bounds(&state.settings_mgr.settings.monitor_strategy)
@@ -3224,6 +3247,7 @@ pub fn run_app(
             thumbs: ThumbCache::new(),
             state,
             tray,
+            tray_icon,
             mode_styled_centered: false,
             last_layered_ok: false,
             visible: false,

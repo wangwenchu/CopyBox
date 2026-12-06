@@ -1149,6 +1149,18 @@ pub fn draw_settings_content(
         hover_in,
         UiAction::ToggleStartWithWindows,
     );
+    y += 30.0;
+
+    draw_toggle_row(
+        c,
+        st,
+        th,
+        RectF::new(area.x + pad, y, w, 28.0),
+        tr(&lang, "ChkHideTrayIcon"),
+        s.hide_tray_icon,
+        hover_in,
+        UiAction::ToggleHideTrayIcon,
+    );
     y += 36.0;
 
     // 2. Appearance
