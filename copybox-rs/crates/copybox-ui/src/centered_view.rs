@@ -193,8 +193,7 @@ pub fn render_centered(
 
     let btn_w = 30.0;
     let btn_gap = 5.0;
-    let note_r = RectF::new(dip_w - pad - btn_w, y, btn_w, 32.0);
-    let ext_r = RectF::new(note_r.x - btn_gap - btn_w, y, btn_w, 32.0);
+    let ext_r = RectF::new(dip_w - pad - btn_w, y, btn_w, 32.0);
     let multi_r = RectF::new(ext_r.x - btn_gap - btn_w, y, btn_w, 32.0);
     let clear_r = RectF::new(multi_r.x - btn_gap - btn_w, y, btn_w, 32.0);
 
@@ -232,17 +231,6 @@ pub fn render_centered(
         hover_pt.map(|(x, y)| ext_r.contains(x, y)).unwrap_or(false),
         UiAction::ToggleExternalBatch,
     );
-    draw_icon_btn(
-        c,
-        st,
-        &th,
-        note_r,
-        IconKind::Note,
-        st.scratchpad_expanded,
-        false,
-        hover_pt.map(|(x, y)| note_r.contains(x, y)).unwrap_or(false),
-        UiAction::ToggleScratchpad,
-    );
 
     let pills_x = search_r.x + search_r.w + 12.0;
     let pills_r = RectF::new(pills_x, y + 4.0, (clear_r.x - 10.0 - pills_x).max(80.0), 24.0);
@@ -264,63 +252,6 @@ pub fn render_centered(
         let ms_r = RectF::new(pad, y, bar_w, ms_h);
         draw_multi_select_bar(c, st, &th, ms_r, hover_pt);
         y += ms_h + 8.0;
-    }
-
-    // Optional Scratchpad
-    if st.scratchpad_expanded {
-        let sp_h = 74.0;
-        let sp_r = RectF::new(pad, y, dip_w - pad * 2.0, sp_h);
-        c.fill_rounded(sp_r, 8.0, th.card_bg);
-        c.stroke_rounded(sp_r.inset(0.5), 8.0, 1.0, th.border);
-        let sp_hdr_r = RectF::new(sp_r.x, sp_r.y, sp_r.w - 98.0, 24.0);
-        st.push_hit(sp_hdr_r, UiAction::ToggleScratchpad, true);
-        let copy_r = RectF::new(sp_r.x + sp_r.w - 94.0, sp_r.y + 6.0, 42.0, 20.0);
-        let clr_r = RectF::new(sp_r.x + sp_r.w - 48.0, sp_r.y + 6.0, 40.0, 20.0);
-        c.draw_text(
-            tr(&lang, "ScratchpadTitle"),
-            RectF::new(sp_r.x + 10.0, sp_r.y + 6.0, 80.0, 20.0),
-            FontRole::Ui105,
-            th.text_secondary,
-            TextAlign::Left,
-            true,
-        );
-        draw_pill_btn(
-            c,
-            st,
-            &th,
-            copy_r,
-            tr(&lang, "ScratchpadCopy"),
-            false,
-            false,
-            false,
-            hover_pt.map(|(x, y)| copy_r.contains(x, y)).unwrap_or(false),
-            UiAction::CopyScratchpad,
-        );
-        draw_pill_btn(
-            c,
-            st,
-            &th,
-            clr_r,
-            tr(&lang, "ScratchpadClear"),
-            false,
-            false,
-            false,
-            hover_pt.map(|(x, y)| clr_r.contains(x, y)).unwrap_or(false),
-            UiAction::ClearScratchpad,
-        );
-        let sp_state = st.scratchpad_input.clone();
-        draw_text_input(
-            c,
-            st,
-            &th,
-            RectF::new(sp_r.x + 8.0, sp_r.y + 28.0, sp_r.w - 16.0, sp_h - 34.0),
-            FocusedField::Scratchpad,
-            &sp_state,
-            tr(&lang, "ScratchpadPlaceholder"),
-            None,
-            true,
-        );
-        y += sp_h + 10.0;
     }
 
     // Optional Paste Queue Bar

@@ -5,12 +5,14 @@ use uuid::Uuid;
 pub const MAX_SAVE_DAYS_LIMIT: i32 = 3650;
 
 pub const ACTION_MODULE_MEDIA: &str = "media";
+pub const ACTION_MODULE_SCRATCHPAD: &str = "scratchpad";
 pub const ACTION_MODULE_SYSTEM: &str = "system";
 pub const ACTION_MODULE_HARDWARE: &str = "hardware";
 pub const ACTION_MODULE_CUSTOM_ACTIONS: &str = "actions";
 pub const ACTION_MODULE_COMMON_TEXTS: &str = "common_texts";
-pub const DEFAULT_ACTION_MODULE_ORDER: [&str; 5] = [
+pub const DEFAULT_ACTION_MODULE_ORDER: [&str; 6] = [
     ACTION_MODULE_MEDIA,
+    ACTION_MODULE_SCRATCHPAD,
     ACTION_MODULE_SYSTEM,
     ACTION_MODULE_HARDWARE,
     ACTION_MODULE_CUSTOM_ACTIONS,
@@ -170,10 +172,20 @@ impl AppSettings {
             .filter(|module| DEFAULT_ACTION_MODULE_ORDER.iter().any(|m| m == module))
             .cloned()
             .collect();
-        for module in DEFAULT_ACTION_MODULE_ORDER {
-            if !order.iter().any(|existing| existing == module) {
-                order.push(module.to_string());
+        for (idx, module) in DEFAULT_ACTION_MODULE_ORDER.iter().enumerate() {
+            if order.iter().any(|existing| existing.as_str() == *module) {
+                continue;
             }
+            let insert_at = order
+                .iter()
+                .position(|existing| {
+                    DEFAULT_ACTION_MODULE_ORDER
+                        .iter()
+                        .skip(idx + 1)
+                        .any(|later| *later == existing.as_str())
+                })
+                .unwrap_or(order.len());
+            order.insert(insert_at, module.to_string());
         }
         order
     }

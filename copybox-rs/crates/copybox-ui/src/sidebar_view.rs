@@ -1,7 +1,7 @@
 use copybox_core::i18n::{tr, tr_fmt1, tr_fmt2, tr_fmt3};
 use copybox_core::models::{
     ClipboardItem, ACTION_MODULE_COMMON_TEXTS, ACTION_MODULE_CUSTOM_ACTIONS,
-    ACTION_MODULE_HARDWARE, ACTION_MODULE_MEDIA, ACTION_MODULE_SYSTEM,
+    ACTION_MODULE_HARDWARE, ACTION_MODULE_MEDIA, ACTION_MODULE_SCRATCHPAD, ACTION_MODULE_SYSTEM,
 };
 use copybox_core::theme::Rgba;
 
@@ -325,11 +325,11 @@ fn draw_sidebar_clipboard(
     let pad = 12.0;
     let mut y = area.y + 10.0;
 
-    // Search row + [In-app Multi-Select] + [External Batch Collect] + [Scratchpad]
+    // Search row + [In-app Multi-Select] + [External Batch Collect]
     let search_h = 32.0;
     let btn_w = 28.0;
     let btn_gap = 4.0;
-    let tools_w = btn_w * 3.0 + btn_gap * 2.0;
+    let tools_w = btn_w * 2.0 + btn_gap;
     let search_r = RectF::new(area.x + pad, y, (area.w - pad * 2.0 - tools_w - 6.0).max(110.0), search_h);
     let search_state = st.search_input.clone();
     draw_text_input(
@@ -351,7 +351,6 @@ fn draw_sidebar_clipboard(
 
     let multi_r = RectF::new(search_r.x + search_r.w + 6.0, y, btn_w, search_h);
     let ext_r = RectF::new(multi_r.x + btn_w + btn_gap, y, btn_w, search_h);
-    let note_r = RectF::new(ext_r.x + btn_w + btn_gap, y, btn_w, search_h);
 
     let multi_active = st.multi_select_mode || !st.selected_card_ids.is_empty();
     draw_icon_btn(
@@ -376,17 +375,6 @@ fn draw_sidebar_clipboard(
         hover_pt.map(|(x, y)| ext_r.contains(x, y)).unwrap_or(false),
         UiAction::ToggleExternalBatch,
     );
-    draw_icon_btn(
-        c,
-        st,
-        th,
-        note_r,
-        IconKind::Note,
-        st.scratchpad_expanded,
-        false,
-        hover_pt.map(|(x, y)| note_r.contains(x, y)).unwrap_or(false),
-        UiAction::ToggleScratchpad,
-    );
     y += search_h + 8.0;
 
     // Filter pills row
@@ -409,64 +397,6 @@ fn draw_sidebar_clipboard(
         let ms_r = RectF::new(area.x + pad, y, bar_w, ms_h);
         draw_multi_select_bar(c, st, th, ms_r, hover_pt);
         y += ms_h + 8.0;
-    }
-
-    // Collapsible Scratchpad
-    if st.scratchpad_expanded {
-        let sp_h = 84.0;
-        let sp_r = RectF::new(area.x + pad, y, area.w - pad * 2.0, sp_h);
-        c.fill_rounded(sp_r, 8.0, th.card_bg);
-        c.stroke_rounded(sp_r.inset(0.5), 8.0, 1.0, th.border);
-        let sp_hdr_r = RectF::new(sp_r.x, sp_r.y, sp_r.w - 96.0, 24.0);
-        st.push_hit(sp_hdr_r, UiAction::ToggleScratchpad, true);
-        c.draw_text(
-            tr(&lang, "ScratchpadTitle"),
-            RectF::new(sp_r.x + 10.0, sp_r.y + 4.0, 80.0, 20.0),
-            FontRole::Ui105,
-            th.text_secondary,
-            TextAlign::Left,
-            true,
-        );
-        let copy_r = RectF::new(sp_r.x + sp_r.w - 92.0, sp_r.y + 4.0, 42.0, 19.0);
-        let clr_r = RectF::new(sp_r.x + sp_r.w - 46.0, sp_r.y + 4.0, 40.0, 19.0);
-        draw_pill_btn(
-            c,
-            st,
-            th,
-            copy_r,
-            tr(&lang, "ScratchpadCopy"),
-            false,
-            false,
-            false,
-            hover_pt.map(|(x, y)| copy_r.contains(x, y)).unwrap_or(false),
-            UiAction::CopyScratchpad,
-        );
-        draw_pill_btn(
-            c,
-            st,
-            th,
-            clr_r,
-            tr(&lang, "ScratchpadClear"),
-            false,
-            false,
-            false,
-            hover_pt.map(|(x, y)| clr_r.contains(x, y)).unwrap_or(false),
-            UiAction::ClearScratchpad,
-        );
-        let input_r = RectF::new(sp_r.x + 6.0, sp_r.y + 26.0, sp_r.w - 12.0, sp_h - 32.0);
-        let sp_state = st.scratchpad_input.clone();
-        draw_text_input(
-            c,
-            st,
-            th,
-            input_r,
-            FocusedField::Scratchpad,
-            &sp_state,
-            tr(&lang, "ScratchpadPlaceholder"),
-            None,
-            true,
-        );
-        y += sp_h + 8.0;
     }
 
     // Paste Queue bar
@@ -756,6 +686,64 @@ fn draw_sidebar_actions(
             UiAction::MediaNext,
         );
         y += 62.0;
+    }
+
+    // Module: Scratchpad
+    if module_id == ACTION_MODULE_SCRATCHPAD
+        && st.settings_mgr.settings.action_module_visible(ACTION_MODULE_SCRATCHPAD)
+    {
+        let sp_h = 84.0;
+        let sp_r = RectF::new(area.x + pad, y, w, sp_h);
+        c.fill_rounded(sp_r, 8.0, th.card_bg);
+        c.stroke_rounded(sp_r.inset(0.5), 8.0, 1.0, th.border);
+        c.draw_text(
+            tr(&lang, "ScratchpadTitle"),
+            RectF::new(sp_r.x + 10.0, sp_r.y + 4.0, 80.0, 20.0),
+            FontRole::Ui105,
+            th.text_secondary,
+            TextAlign::Left,
+            true,
+        );
+        let copy_r = RectF::new(sp_r.x + sp_r.w - 92.0, sp_r.y + 4.0, 42.0, 19.0);
+        let clr_r = RectF::new(sp_r.x + sp_r.w - 46.0, sp_r.y + 4.0, 40.0, 19.0);
+        draw_pill_btn(
+            c,
+            st,
+            th,
+            copy_r,
+            tr(&lang, "ScratchpadCopy"),
+            false,
+            false,
+            false,
+            hover_pt.map(|(x, y)| copy_r.contains(x, y)).unwrap_or(false),
+            UiAction::CopyScratchpad,
+        );
+        draw_pill_btn(
+            c,
+            st,
+            th,
+            clr_r,
+            tr(&lang, "ScratchpadClear"),
+            false,
+            false,
+            false,
+            hover_pt.map(|(x, y)| clr_r.contains(x, y)).unwrap_or(false),
+            UiAction::ClearScratchpad,
+        );
+        let input_r = RectF::new(sp_r.x + 6.0, sp_r.y + 26.0, sp_r.w - 12.0, sp_h - 32.0);
+        let sp_state = st.scratchpad_input.clone();
+        draw_text_input(
+            c,
+            st,
+            th,
+            input_r,
+            FocusedField::Scratchpad,
+            &sp_state,
+            tr(&lang, "ScratchpadPlaceholder"),
+            None,
+            true,
+        );
+        y += sp_h + 8.0;
     }
 
     // Section: System Core Controls
@@ -2159,6 +2147,9 @@ pub fn draw_active_overlay(
                 .map(|id| {
                     let (label, module_id) = match id.as_str() {
                         ACTION_MODULE_MEDIA => (tr(&lang, "ActionModuleMedia"), ACTION_MODULE_MEDIA),
+                        ACTION_MODULE_SCRATCHPAD => {
+                            (tr(&lang, "ScratchpadTitle"), ACTION_MODULE_SCRATCHPAD)
+                        }
                         ACTION_MODULE_SYSTEM => (tr(&lang, "ActionModuleSystem"), ACTION_MODULE_SYSTEM),
                         ACTION_MODULE_HARDWARE => {
                             (tr(&lang, "ActionModuleHardware"), ACTION_MODULE_HARDWARE)
