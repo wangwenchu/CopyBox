@@ -63,7 +63,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, GetKeyState, ReleaseCapture, SetCapture, SetFocus, TrackMouseEvent, MOD_ALT,
     MOD_CONTROL, TME_LEAVE, TRACKMOUSEEVENT, VK_A, VK_BACK, VK_C, VK_CONTROL, VK_DELETE, VK_DOWN,
     VK_END, VK_ESCAPE, VK_F, VK_HOME, VK_LBUTTON, VK_LEFT, VK_RBUTTON, VK_RETURN, VK_RIGHT,
-    VK_SHIFT, VK_TAB, VK_UP, VK_V,
+    VK_SHIFT, VK_TAB, VK_UP, VK_V, VK_X, VK_Y, VK_Z,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     BringWindowToTop, CallNextHookEx, CreateWindowExW, DefWindowProcW, DestroyWindow,
@@ -3059,6 +3059,50 @@ unsafe extern "system" fn main_wnd_proc(
                 }
 
                 if h.state.focused != FocusedField::None {
+                    if ctrl && vk == VK_A.0 {
+                        if let Some(f) = h.state.active_text_field_mut() {
+                            f.select_all();
+                        }
+                        h.invalidate();
+                        return LRESULT(0);
+                    }
+                    if ctrl && vk == VK_C.0 {
+                        if let Some(selected) = h
+                            .state
+                            .active_text_field_mut()
+                            .and_then(|f| f.selected_text())
+                        {
+                            h.state.clip_guard.suppress_internal(1200);
+                            let _ = set_clipboard_text(&selected);
+                        }
+                        h.invalidate();
+                        return LRESULT(0);
+                    }
+                    if ctrl && vk == VK_X.0 {
+                        let selected = h
+                            .state
+                            .active_text_field_mut()
+                            .and_then(|f| f.cut_selection());
+                        if let Some(text) = selected {
+                            h.state.clip_guard.suppress_internal(1200);
+                            let _ = set_clipboard_text(&text);
+                            h.on_text_changed();
+                        }
+                        return LRESULT(0);
+                    }
+                    if ctrl && (vk == VK_Z.0 || vk == VK_Y.0) {
+                        let changed = if vk == VK_Y.0 || shift {
+                            h.state.active_text_field_mut().map(|f| f.redo()).unwrap_or(false)
+                        } else {
+                            h.state.active_text_field_mut().map(|f| f.undo()).unwrap_or(false)
+                        };
+                        if changed {
+                            h.on_text_changed();
+                        } else {
+                            h.invalidate();
+                        }
+                        return LRESULT(0);
+                    }
                     if ctrl && vk == VK_V.0 {
                         if let Some(clip) = get_clipboard_text() {
                             let is_multi = matches!(
@@ -3134,13 +3178,21 @@ unsafe extern "system" fn main_wnd_proc(
                         } else if vk == VK_DELETE.0 {
                             edited = f.delete();
                         } else if vk == VK_LEFT.0 {
-                            f.move_left();
+                            if ctrl {
+                                f.move_word_left(shift);
+                            } else {
+                                f.move_left(shift);
+                            }
                         } else if vk == VK_RIGHT.0 {
-                            f.move_right();
+                            if ctrl {
+                                f.move_word_right(shift);
+                            } else {
+                                f.move_right(shift);
+                            }
                         } else if vk == VK_HOME.0 {
-                            f.move_home();
+                            f.move_home(shift);
                         } else if vk == VK_END.0 {
-                            f.move_end();
+                            f.move_end(shift);
                         }
                         if edited {
                             h.on_text_changed();

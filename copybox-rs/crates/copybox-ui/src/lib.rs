@@ -27,6 +27,29 @@ mod tests {
     use crate::gfx::GfxContext;
     use crate::sidebar_view::render_sidebar;
     use crate::state::{AppState, SidebarView};
+    use crate::text_input::TextFieldState;
+
+    #[test]
+    fn test_text_field_selection_undo_and_word_motion() {
+        let mut f = TextFieldState::new("hello world");
+        f.select_all();
+        assert_eq!(f.selected_text().as_deref(), Some("hello world"));
+        f.insert_str("hi");
+        assert_eq!(f.text, "hi");
+        f.undo();
+        assert_eq!(f.text, "hello world");
+        f.redo();
+        assert_eq!(f.text, "hi");
+
+        f.set_text("one two three");
+        f.set_cursor(0);
+        f.move_word_right(false);
+        assert_eq!(f.cursor, 3);
+        f.move_word_right(true);
+        assert_eq!(f.selected_text().as_deref(), Some(" two"));
+        f.cut_selection();
+        assert_eq!(f.text, "one three");
+    }
 
     #[test]
     fn render_all_views_offscreen_png() {

@@ -417,6 +417,38 @@ pub fn draw_text_input(
     } else {
         FontRole::Ui115
     };
+
+    if let Some((sel_start, sel_end)) = state.selection_range() {
+        let mut base = 0usize;
+        for (line_idx, line) in state.text.split('\n').enumerate() {
+            let line_len = line.chars().count();
+            let line_start = base;
+            let line_end = base + line_len;
+            let from = sel_start.max(line_start);
+            let to = sel_end.min(line_end);
+            if from < to {
+                let before: String = line.chars().take(from - line_start).collect();
+                let selected: String = line
+                    .chars()
+                    .skip(from - line_start)
+                    .take(to - from)
+                    .collect();
+                let sx = text_rect.x + c.gfx.measure_text_width(&before, role);
+                let sw = c.gfx.measure_text_width(&selected, role);
+                let sy = if multiline {
+                    text_rect.y + line_idx as f32 * 17.0
+                } else {
+                    rect.y + (rect.h - 15.0) * 0.5
+                };
+                c.fill_rect(
+                    RectF::new(sx, sy, sw, 15.0),
+                    th.accent.with_alpha_override(80),
+                );
+            }
+            base = line_end + 1;
+        }
+    }
+
     if state.text.is_empty() {
         c.draw_text(
             placeholder,

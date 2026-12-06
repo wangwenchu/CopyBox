@@ -11,8 +11,8 @@ use windows::Win32::Graphics::Direct2D::ID2D1HwndRenderTarget;
 use windows::Win32::Graphics::Gdi::{BeginPaint, EndPaint, InvalidateRect, PAINTSTRUCT};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetKeyState, ReleaseCapture, SetFocus, VK_BACK, VK_CONTROL, VK_DELETE, VK_END, VK_ESCAPE,
-    VK_HOME, VK_LEFT, VK_RETURN, VK_RIGHT, VK_SHIFT, VK_TAB, VK_V,
+    GetKeyState, ReleaseCapture, SetFocus, VK_A, VK_BACK, VK_CONTROL, VK_DELETE, VK_END, VK_ESCAPE,
+    VK_HOME, VK_LEFT, VK_RETURN, VK_RIGHT, VK_SHIFT, VK_TAB, VK_V, VK_Y, VK_Z,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetClientRect, GetMessageW,
@@ -25,6 +25,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
 use crate::gfx::{Canvas, FontRole, GfxContext, RectF, TextAlign, ThumbCache};
 use crate::text_input::{position_ime_window, TextFieldState};
+use crate::widgets::RgbaAlphaExt;
 
 static REGISTER_TPL_CLASS: Once = Once::new();
 const TPL_CLASS_NAME: PCWSTR = w!("CopyBoxTemplateInputDialog");
@@ -261,6 +262,18 @@ unsafe extern "system" fn tpl_wnd_proc(
                     } else {
                         d.focused_idx = (d.focused_idx + 1) % d.fields.len();
                     }
+                } else if ctrl && vk == VK_A.0 {
+                    if let Some(f) = d.fields.get_mut(d.focused_idx) {
+                        f.select_all();
+                    }
+                } else if ctrl && (vk == VK_Z.0 || vk == VK_Y.0) {
+                    if let Some(f) = d.fields.get_mut(d.focused_idx) {
+                        if vk == VK_Y.0 || shift {
+                            f.redo();
+                        } else {
+                            f.undo();
+                        }
+                    }
                 } else if ctrl && vk == VK_V.0 {
                     if let Some(clip) = copybox_win::clipboard::get_clipboard_text() {
                         let single = clip.replace(['\r', '\n'], " ");
@@ -274,13 +287,21 @@ unsafe extern "system" fn tpl_wnd_proc(
                     } else if vk == VK_DELETE.0 {
                         f.delete();
                     } else if vk == VK_LEFT.0 {
-                        f.move_left();
+                        if ctrl {
+                            f.move_word_left(shift);
+                        } else {
+                            f.move_left(shift);
+                        }
                     } else if vk == VK_RIGHT.0 {
-                        f.move_right();
+                        if ctrl {
+                            f.move_word_right(shift);
+                        } else {
+                            f.move_right(shift);
+                        }
                     } else if vk == VK_HOME.0 {
-                        f.move_home();
+                        f.move_home(shift);
                     } else if vk == VK_END.0 {
-                        f.move_end();
+                        f.move_end(shift);
                     }
                 }
                 let _ = InvalidateRect(hwnd, None, false);
@@ -358,6 +379,14 @@ unsafe fn paint_tpl_dialog(hwnd: HWND, d: &mut TplDialogData) {
 
         let field = &d.fields[i];
         let tr_r = RectF::new(fr.x + 10.0, fr.y, fr.w - 20.0, fr.h);
+        if let Some((start, end)) = field.selection_range() {
+            let chars: Vec<char> = field.text.chars().collect();
+            let before: String = chars[..start].iter().collect();
+            let selected: String = chars[start..end].iter().collect();
+            let sx = tr_r.x + c.gfx.measure_text_width(&before, FontRole::Ui115);
+            let sw = c.gfx.measure_text_width(&selected, FontRole::Ui115);
+            c.fill_rect(RectF::new(sx, fr.y + 7.0, sw, 16.0), accent.with_alpha_override(80));
+        }
         if !field.text.is_empty() {
             c.draw_text(&field.text, tr_r, FontRole::Ui115, text_p, TextAlign::Left, true);
         }
