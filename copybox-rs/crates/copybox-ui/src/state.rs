@@ -220,6 +220,7 @@ pub struct AppState {
     pub settings_scroll_y: f32,
     pub settings_max_scroll: f32,
     pub pills_scroll_x: f32,
+    pub pills_max_scroll: f32,
 
     // Active drag slider
     pub dragging_slider: Option<UiAction>,
@@ -298,6 +299,7 @@ impl AppState {
             settings_scroll_y: 0.0,
             settings_max_scroll: 0.0,
             pills_scroll_x: 0.0,
+            pills_max_scroll: 0.0,
             dragging_slider: None,
             slider_track_rect: RectF::default(),
             brightness: 100,

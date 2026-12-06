@@ -2778,8 +2778,12 @@ unsafe extern "system" fn main_wnd_proc(
                         .clamp(0.0, h.state.settings_max_scroll);
                 } else if let Some((_, py)) = h.hover_pt {
                     // Horizontal scroll pills row when wheeling over y in [88..118]
-                    if h.is_sidebar() && (88.0..=120.0).contains(&py) {
-                        h.state.pills_scroll_x = (h.state.pills_scroll_x + step).clamp(0.0, 320.0);
+                    if h.is_sidebar()
+                        && (88.0..=120.0).contains(&py)
+                        && h.state.pills_max_scroll > 0.0
+                    {
+                        h.state.pills_scroll_x = (h.state.pills_scroll_x + step)
+                            .clamp(0.0, h.state.pills_max_scroll);
                     } else {
                         h.state.list_scroll_y =
                             (h.state.list_scroll_y + step).clamp(0.0, h.state.list_max_scroll);

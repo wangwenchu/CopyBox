@@ -595,6 +595,14 @@ pub fn draw_category_pills(
         }
         x += pw + 5.0;
     }
+    // Real scrollable range: only allow horizontal scroll when pills actually overflow.
+    // Prevents the leftmost "All" pill from being scrolled out of view when there are
+    // too few categories to fill the row (previously clamped to a hard-coded 320px).
+    let content_w = x - clip_area.x + st.pills_scroll_x;
+    st.pills_max_scroll = (content_w - clip_area.w).max(0.0);
+    if st.pills_scroll_x > st.pills_max_scroll {
+        st.pills_scroll_x = st.pills_max_scroll;
+    }
     st.pop_hit_clip();
     c.pop_clip();
 
