@@ -62,7 +62,7 @@ use windows::Win32::UI::Controls::{MARGINS, WM_MOUSELEAVE};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, GetKeyState, ReleaseCapture, SetCapture, SetFocus, TrackMouseEvent, MOD_ALT,
     MOD_CONTROL, TME_LEAVE, TRACKMOUSEEVENT, VK_A, VK_BACK, VK_C, VK_CONTROL, VK_DELETE, VK_DOWN,
-    VK_END, VK_ESCAPE, VK_F, VK_HOME, VK_LBUTTON, VK_LEFT, VK_RBUTTON, VK_RETURN, VK_RIGHT,
+    VK_END, VK_ESCAPE, VK_F, VK_HOME, VK_K, VK_LBUTTON, VK_LEFT, VK_RBUTTON, VK_RETURN, VK_RIGHT,
     VK_SHIFT, VK_TAB, VK_UP, VK_V, VK_X, VK_Y, VK_Z,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -3057,7 +3057,7 @@ unsafe extern "system" fn main_wnd_proc(
                     return LRESULT(0);
                 }
 
-                if ctrl && vk == VK_F.0 {
+                if (ctrl && vk == VK_F.0) || (ctrl && vk == VK_K.0) {
                     h.state.focused = FocusedField::Search;
                     h.invalidate();
                     return LRESULT(0);

@@ -616,16 +616,17 @@ fn draw_sidebar_clipboard(
         Some(IconKind::Search),
         false,
     );
-    c.draw_text(
-        "⌘K",
-        RectF::new(search_r.x + search_r.w - 40.0, search_r.y, 30.0, search_h),
-        FontRole::Ui10,
-        th.text_tertiary,
-        TextAlign::Right,
-        true,
-    );
-    if !search_state.text.is_empty() {
-        let clr_r = RectF::new(search_r.x + search_r.w - 54.0, search_r.y + 9.0, 16.0, 22.0);
+    if search_state.text.is_empty() {
+        c.draw_text(
+            "Ctrl+K",
+            RectF::new(search_r.x + search_r.w - 52.0, search_r.y, 42.0, search_h),
+            FontRole::Ui10,
+            th.text_tertiary,
+            TextAlign::Right,
+            true,
+        );
+    } else {
+        let clr_r = RectF::new(search_r.x + search_r.w - 26.0, search_r.y + 9.0, 16.0, 22.0);
         let h = hover_pt.map(|(x, y)| clr_r.contains(x, y)).unwrap_or(false);
         draw_icon_btn(c, st, th, clr_r, IconKind::Close, false, false, h, UiAction::ClearSearch);
     }

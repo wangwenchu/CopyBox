@@ -127,6 +127,19 @@ mod tests {
             render_sidebar(c, &mut st, 360.0, 720.0, Some((180.0, 165.0)));
         })
         .unwrap();
+        let hit_search = st.hit_test(180.0, 134.0).map(|(_, z)| z.action.clone());
+        assert_eq!(
+            hit_search,
+            Some(crate::state::UiAction::FocusFieldAt(
+                crate::state::FocusedField::Search
+            )),
+            "full-width search box must be clickable"
+        );
+        st.search_input.set_text("github");
+        st.refresh_cards();
+        assert_eq!(st.cards.len(), 1, "search text must filter cards");
+        st.search_input.clear();
+        st.refresh_cards();
 
         // 2. Sidebar Light
         st.settings_mgr.settings.theme_mode = "Light".to_string();
