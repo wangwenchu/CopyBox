@@ -615,7 +615,7 @@ impl<'a> Canvas<'a> {
         }
     }
 
-    /// Fills a rounded rectangle with a vertical linear gradient: start at top, end at bottom.
+    /// Fills a rounded rectangle with a 135deg gradient: start at top-left, end at bottom-right.
     pub fn fill_rounded_gradient(&self, rect: RectF, radius: f32, start: Rgba, end: Rgba) {
         unsafe {
             let stops = [
@@ -631,7 +631,7 @@ impl<'a> Canvas<'a> {
             };
             let props = D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES {
                 startPoint: D2D_POINT_2F { x: rect.x, y: rect.y },
-                endPoint: D2D_POINT_2F { x: rect.x, y: rect.y + rect.h },
+                endPoint: D2D_POINT_2F { x: rect.x + rect.w, y: rect.y + rect.h },
             };
             let Ok(brush) = self.rt.CreateLinearGradientBrush(&props, None, &gsc) else {
                 return;

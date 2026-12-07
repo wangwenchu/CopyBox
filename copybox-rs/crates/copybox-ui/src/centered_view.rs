@@ -32,19 +32,19 @@ pub fn render_centered(
     let masked = c.push_rounded_clip(bounds, corner_r);
     draw_window_chrome(c, st, &th, bounds, corner_r);
 
-    // 1. Header bar (46px)
-    let header_h = 46.0;
+    // 1. Header bar (52px)
+    let header_h = 52.0;
     c.fill_rect(RectF::new(0.0, 0.0, dip_w, header_h), th.header_bg);
     c.draw_line(0.0, header_h - 0.5, dip_w, header_h - 0.5, 1.0, th.border);
 
     // Draggable header area (excluding right icon buttons)
-    let drag_r = RectF::new(0.0, 0.0, dip_w - 160.0, header_h);
+    let drag_r = RectF::new(0.0, 0.0, dip_w - 210.0, header_h);
     st.push_hit(drag_r, UiAction::DragWindowHeader, false);
 
     // Unified Concept-A layered glass clipboard logo mark + title
-    let lx = 14.0;
+    let lx = 16.0;
     let ly = 13.0;
-    let ls = 20.0;
+    let ls = 26.0;
     c.fill_rounded_gradient(RectF::new(lx, ly, ls, ls), 5.5, th.accent_start, th.accent_end);
     c.stroke_rounded(
         RectF::new(lx + 0.5, ly + 0.5, ls - 1.0, ls - 1.0),
@@ -54,40 +54,40 @@ pub fn render_centered(
     );
     // Frosted back card peeking to the left
     c.fill_rounded(
-        RectF::new(lx + 3.4, ly + 6.0, 8.2, 10.2),
-        2.0,
+        RectF::new(lx + 4.5, ly + 7.8, 10.6, 13.2),
+        2.6,
         Rgba::new(255, 255, 255, 115),
     );
     // Crisp pure-white front clipboard card + top pill clip + 2 minimal lines
     c.fill_rounded(
-        RectF::new(lx + 6.4, ly + 4.8, 9.6, 11.4),
-        2.2,
+        RectF::new(lx + 8.3, ly + 6.2, 12.5, 14.8),
+        2.8,
         Rgba::new(255, 255, 255, 250),
     );
     c.fill_rounded(
-        RectF::new(lx + 8.6, ly + 3.4, 5.2, 2.4),
-        1.2,
+        RectF::new(lx + 11.2, ly + 4.4, 6.8, 3.1),
+        1.5,
         th.accent_end,
     );
     c.draw_line(
-        lx + 8.6,
-        ly + 9.4,
-        lx + 13.8,
-        ly + 9.4,
-        1.1,
+        lx + 11.2,
+        ly + 12.2,
+        lx + 17.9,
+        ly + 12.2,
+        1.3,
         th.text_tertiary.with_alpha_override(175),
     );
     c.draw_line(
-        lx + 8.6,
-        ly + 12.2,
-        lx + 12.4,
-        ly + 12.2,
-        1.1,
+        lx + 11.2,
+        ly + 15.9,
+        lx + 16.1,
+        ly + 15.9,
+        1.3,
         th.text_tertiary.with_alpha_override(150),
     );
     c.draw_text(
-        tr(&lang, "AppTitle"),
-        RectF::new(42.0, 0.0, 120.0, header_h),
+        tr(&lang, "CenteredBrandTitle"),
+        RectF::new(50.0, 0.0, 170.0, header_h),
         FontRole::Title13Semi,
         th.text_primary,
         TextAlign::Left,
@@ -95,17 +95,17 @@ pub fn render_centered(
     );
 
     // Right controls: LAN, Quick Theme, Settings, Minimize, Close
-    let by = 10.0;
-    let bs = 26.0;
-    let mut rx = dip_w - 12.0;
+    let by = 12.0;
+    let bs = 28.0;
+    let mut rx = dip_w - 16.0;
     let close_r = RectF::new(rx - bs, by, bs, bs);
-    rx -= bs + 4.0;
+    rx -= bs + 6.0;
     let min_r = RectF::new(rx - bs, by, bs, bs);
-    rx -= bs + 4.0;
+    rx -= bs + 6.0;
     let set_r = RectF::new(rx - bs, by, bs, bs);
-    rx -= bs + 4.0;
+    rx -= bs + 6.0;
     let thm_r = RectF::new(rx - bs, by, bs, bs);
-    rx -= bs + 4.0;
+    rx -= bs + 6.0;
     let lan_r = RectF::new(rx - bs, by, bs, bs);
 
     draw_icon_btn(
@@ -168,11 +168,29 @@ pub fn render_centered(
         UiAction::CloseWindow,
     );
 
-    // 2. Toolbar: Search + Category Pills + Scratchpad
-    let pad = 16.0;
-    let mut y = header_h + 12.0;
-    let search_w = (dip_w * 0.34).clamp(220.0, 310.0);
-    let search_r = RectF::new(pad, y, search_w, 32.0);
+    // 2. Center head: title, subtitle, right-aligned search and primary action.
+    let pad = 18.0;
+    let center_head_h = 72.0;
+    let head_y = header_h;
+    c.draw_text(
+        tr(&lang, "SidebarClipboard"),
+        RectF::new(pad, head_y + 10.0, 260.0, 24.0),
+        FontRole::Title13Semi,
+        th.text_primary,
+        TextAlign::Left,
+        true,
+    );
+    c.draw_text(
+        tr(&lang, "CenteredSubtitle"),
+        RectF::new(pad, head_y + 36.0, 520.0, 18.0),
+        FontRole::Ui105,
+        th.text_secondary,
+        TextAlign::Left,
+        true,
+    );
+
+    let add_r = RectF::new(dip_w - pad - 28.0, head_y + 12.0, 28.0, 28.0);
+    let search_r = RectF::new(add_r.x - 8.0 - 210.0, head_y + 12.0, 210.0, 40.0);
     let search_state = st.search_input.clone();
     draw_text_input(
         c,
@@ -186,16 +204,37 @@ pub fn render_centered(
         false,
     );
     if !search_state.text.is_empty() {
-        let clr_r = RectF::new(search_r.x + search_r.w - 24.0, search_r.y + 5.0, 20.0, 22.0);
+        let clr_r = RectF::new(search_r.x + search_r.w - 26.0, search_r.y + 9.0, 18.0, 22.0);
         let h = hover_pt.map(|(x, y)| clr_r.contains(x, y)).unwrap_or(false);
         draw_icon_btn(c, st, &th, clr_r, IconKind::Close, false, false, h, UiAction::ClearSearch);
     }
+    draw_icon_btn(
+        c,
+        st,
+        &th,
+        add_r,
+        IconKind::Plus,
+        true,
+        false,
+        hover_pt.map(|(x, y)| add_r.contains(x, y)).unwrap_or(false),
+        UiAction::ToggleExternalBatch,
+    );
+    c.draw_line(
+        0.0,
+        head_y + center_head_h - 0.5,
+        dip_w,
+        head_y + center_head_h - 0.5,
+        1.0,
+        th.border,
+    );
 
-    let btn_w = 30.0;
+    // Compact functional toolbar for filters and batch actions.
+    let mut y = head_y + center_head_h + 10.0;
+    let btn_w = 28.0;
     let btn_gap = 5.0;
-    let ext_r = RectF::new(dip_w - pad - btn_w, y, btn_w, 32.0);
-    let multi_r = RectF::new(ext_r.x - btn_gap - btn_w, y, btn_w, 32.0);
-    let clear_r = RectF::new(multi_r.x - btn_gap - btn_w, y, btn_w, 32.0);
+    let ext_r = RectF::new(dip_w - pad - btn_w, y, btn_w, 28.0);
+    let multi_r = RectF::new(ext_r.x - btn_gap - btn_w, y, btn_w, 28.0);
+    let clear_r = RectF::new(multi_r.x - btn_gap - btn_w, y, btn_w, 28.0);
 
     draw_icon_btn(
         c,
@@ -232,10 +271,9 @@ pub fn render_centered(
         UiAction::ToggleExternalBatch,
     );
 
-    let pills_x = search_r.x + search_r.w + 12.0;
-    let pills_r = RectF::new(pills_x, y + 4.0, (clear_r.x - 10.0 - pills_x).max(80.0), 24.0);
+    let pills_r = RectF::new(pad, y + 2.0, (clear_r.x - 10.0 - pad).max(80.0), 24.0);
     draw_category_pills(c, st, &th, pills_r, hover_pt);
-    y += 42.0;
+    y += 36.0;
 
     // External Batch Copy active status banner
     if st.external_batch_active {
@@ -296,13 +334,13 @@ pub fn render_centered(
         y += 38.0;
     }
 
-    // 3. 2-Column Virtualized Card Grid
+    // 3. Aurora Glass card grid: 3 columns on wide windows.
     let footer_h = 30.0;
     let grid_r = RectF::new(0.0, y, dip_w, (dip_h - footer_h - y).max(60.0));
-    let cols = 2usize;
-    let gap = 14.0;
-    let col_w = (dip_w - pad * 2.0 - gap) * 0.5;
-    let card_h = 136.0;
+    let cols = if dip_w >= 800.0 { 3usize } else { 2usize };
+    let gap = 13.0;
+    let col_w = (dip_w - pad * 2.0 - gap * (cols as f32 - 1.0)) / cols as f32;
+    let card_h = 168.0;
     let rows = (st.cards.len() + cols - 1) / cols;
     let total_h = rows as f32 * (card_h + gap) + 12.0;
     st.list_max_scroll = (total_h - grid_r.h).max(0.0);
@@ -380,14 +418,14 @@ pub fn render_centered(
         c.fill_rounded(bounds, 12.0, Rgba::new(0, 0, 0, 115));
         st.push_hit(bounds, UiAction::CloseSettings, false);
 
-        let dw = 386.0;
-        let dr = RectF::new(dip_w - dw - 10.0, 10.0, dw, dip_h - 20.0);
-        c.fill_rounded(dr, 10.0, th.spec.canvas.with_alpha(250));
-        c.stroke_rounded(dr.inset(0.5), 10.0, 1.0, th.border);
+        let dw = 760.0f32.min(dip_w - 40.0).max(420.0);
+        let dr = RectF::new((dip_w - dw) * 0.5, 10.0, dw, dip_h - 20.0);
+        c.fill_rounded(dr, 18.0, th.spec.canvas.with_alpha(250));
+        c.stroke_rounded(dr.inset(0.5), 18.0, 1.0, th.border);
         st.push_hit(dr, UiAction::FocusField(FocusedField::None), false);
 
         // Drawer header
-        let dh = 42.0;
+        let dh = 52.0;
         c.draw_text(
             tr(&lang, "SettingsTitle"),
             RectF::new(dr.x + 16.0, dr.y, 140.0, dh),

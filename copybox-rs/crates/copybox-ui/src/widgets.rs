@@ -589,13 +589,14 @@ pub fn draw_card(
     } else {
         th.border
     };
-    c.fill_rounded(rect, 8.0, bg);
+    let radius = if compact_grid { 16.0 } else { 14.0 };
+    c.fill_rounded(rect, radius, bg);
     if multi_pos.is_some() {
-        c.fill_rounded(rect, 8.0, th.accent_soft);
+        c.fill_rounded(rect, radius, th.accent_soft);
     }
     c.stroke_rounded(
         rect.inset(0.5),
-        8.0,
+        radius,
         if multi_pos.is_some() {
             1.6
         } else if is_selected {

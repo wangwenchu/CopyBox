@@ -53,8 +53,8 @@ pub fn render_sidebar(
 
     draw_window_chrome(c, st, &th, bounds, 0.0);
 
-    // Top bar (46px)
-    let header_h = 46.0;
+    // Top bar (52px)
+    let header_h = 52.0;
     let header_r = RectF::new(0.0, 0.0, dip_w, header_h);
     c.fill_rect(header_r, th.header_bg);
     c.draw_line(0.0, header_h - 0.5, dip_w, header_h - 0.5, 1.0, th.border);
@@ -102,17 +102,13 @@ pub fn render_sidebar(
         );
     } else {
         // Tactile segmented button capsule for [Clipboard | Actions] with full half-zone hitboxes
-        let right_tools_w = if st.sidebar_view == SidebarView::Clipboard {
-            148.0
-        } else {
-            118.0
-        };
+        let right_tools_w = 132.0;
         let page_title = if st.sidebar_view == SidebarView::Clipboard {
             tr(&lang, "SidebarClipboard")
         } else {
             tr(&lang, "SidebarActions")
         };
-        let brand_r = RectF::new(10.0, 12.0, 22.0, 22.0);
+        let brand_r = RectF::new(10.0, 13.0, 26.0, 26.0);
         c.fill_rounded_gradient(brand_r, 7.0, th.accent_start, th.accent_end);
         c.draw_text(
             "C",
@@ -124,17 +120,17 @@ pub fn render_sidebar(
         );
         c.draw_text(
             page_title,
-            RectF::new(38.0, 0.0, 42.0, header_h),
+            RectF::new(42.0, 0.0, 42.0, header_h),
             FontRole::Title13Semi,
             th.text_primary,
             TextAlign::Left,
             true,
         );
-        let seg_x = 84.0;
+        let seg_x = 88.0;
         let seg_r = RectF::new(
             seg_x,
-            7.0,
-            (dip_w - right_tools_w - seg_x - 14.0).max(112.0),
+            10.0,
+            (dip_w - right_tools_w - seg_x - 8.0).max(108.0),
             32.0,
         );
         c.fill_rounded(seg_r, 8.0, th.input_bg);
@@ -200,28 +196,14 @@ pub fn render_sidebar(
         }
 
         // Right chrome buttons: LAN Phone, Quick Theme (Light/Dark), Pin, Settings (sliders icon)
-        let btn_y = 11.0;
-        let bs = 24.0;
-        let gap = 3.0;
+        let btn_y = 12.0;
+        let bs = 28.0;
+        let gap = 4.0;
         let set_r = RectF::new(dip_w - 8.0 - bs, btn_y, bs, bs);
         let pin_r = RectF::new(set_r.x - gap - bs, btn_y, bs, bs);
         let thm_r = RectF::new(pin_r.x - gap - bs, btn_y, bs, bs);
         let lan_r = RectF::new(thm_r.x - gap - bs, btn_y, bs, bs);
-        let clear_r = RectF::new(lan_r.x - gap - bs, btn_y, bs, bs);
 
-        if st.sidebar_view == SidebarView::Clipboard {
-            draw_icon_btn(
-                c,
-                st,
-                &th,
-                clear_r,
-                IconKind::Trash,
-                false,
-                true,
-                hover_pt.map(|(x, y)| clear_r.contains(x, y)).unwrap_or(false),
-                UiAction::ClearHistoryConfirm,
-            );
-        }
         draw_icon_btn(
             c,
             st,
@@ -346,11 +328,11 @@ fn draw_sidebar_clipboard(
     hover_pt: Option<(f32, f32)>,
 ) {
     let lang = st.lang().to_string();
-    let pad = 12.0;
-    let mut y = area.y + 10.0;
+    let pad = 14.0;
+    let mut y = area.y + 14.0;
 
     // Search row + [In-app Multi-Select] + [External Batch Collect]
-    let search_h = 38.0;
+    let search_h = 40.0;
     let btn_w = 28.0;
     let btn_gap = 4.0;
     let tools_w = btn_w * 2.0 + btn_gap;
@@ -399,7 +381,7 @@ fn draw_sidebar_clipboard(
         hover_pt.map(|(x, y)| ext_r.contains(x, y)).unwrap_or(false),
         UiAction::ToggleExternalBatch,
     );
-    y += search_h + 8.0;
+    y += search_h + 12.0;
 
     // Filter pills row
     let pills_r = RectF::new(area.x + pad, y, area.w - pad * 2.0, 24.0);
@@ -469,7 +451,7 @@ fn draw_sidebar_clipboard(
 
     // Virtualized Card List
     let list_r = RectF::new(area.x, y, area.w, (area.y + area.h - y).max(40.0));
-    let gap = 14.0;
+    let gap = 12.0;
     let total_h: f32 = st
         .cards
         .iter()
@@ -644,8 +626,8 @@ fn draw_sidebar_actions(
             && st.settings_mgr.settings.action_module_visible(ACTION_MODULE_MEDIA)
         {
         let mr = RectF::new(area.x + pad, y, w, 52.0);
-        c.fill_rounded(mr, 8.0, th.card_bg);
-        c.stroke_rounded(mr.inset(0.5), 8.0, 1.0, th.border);
+        c.fill_rounded(mr, 14.0, th.card_bg);
+        c.stroke_rounded(mr.inset(0.5), 14.0, 1.0, th.border);
         let title = if st.media.title.is_empty() {
             "Media".to_string()
         } else {
@@ -718,8 +700,8 @@ fn draw_sidebar_actions(
     {
         let sp_h = 84.0;
         let sp_r = RectF::new(area.x + pad, y, w, sp_h);
-        c.fill_rounded(sp_r, 8.0, th.card_bg);
-        c.stroke_rounded(sp_r.inset(0.5), 8.0, 1.0, th.border);
+        c.fill_rounded(sp_r, 14.0, th.card_bg);
+        c.stroke_rounded(sp_r.inset(0.5), 14.0, 1.0, th.border);
         c.draw_text(
             tr(&lang, "ScratchpadTitle"),
             RectF::new(sp_r.x + 10.0, sp_r.y + 4.0, 80.0, 20.0),
@@ -827,8 +809,8 @@ fn draw_sidebar_actions(
             tile_h,
         );
         let hov = hover_pt.map(|(x, y)| tr_rect.contains(x, y)).unwrap_or(false);
-        c.fill_rounded(tr_rect, 8.0, if hov { th.card_hover } else { th.card_bg });
-        c.stroke_rounded(tr_rect.inset(0.5), 8.0, 1.0, th.border);
+        c.fill_rounded(tr_rect, 10.0, if hov { th.card_hover } else { th.card_bg });
+        c.stroke_rounded(tr_rect.inset(0.5), 10.0, 1.0, th.border);
         draw_icon(
             c,
             ic,
@@ -854,8 +836,8 @@ fn draw_sidebar_actions(
         && st.settings_mgr.settings.action_module_visible(ACTION_MODULE_HARDWARE)
     {
     let sl_card = RectF::new(area.x + pad, y, w, 92.0);
-    c.fill_rounded(sl_card, 8.0, th.card_bg);
-    c.stroke_rounded(sl_card.inset(0.5), 8.0, 1.0, th.border);
+    c.fill_rounded(sl_card, 14.0, th.card_bg);
+    c.stroke_rounded(sl_card.inset(0.5), 14.0, 1.0, th.border);
     let br_val = st.brightness;
     let vol_val = st.volume;
     let vol_muted = st.vol_muted;
@@ -933,8 +915,8 @@ fn draw_sidebar_actions(
             break;
         }
         let hov = hover_pt.map(|(x, y)| row_r.contains(x, y)).unwrap_or(false);
-        c.fill_rounded(row_r, 7.0, if hov { th.card_hover } else { th.card_bg });
-        c.stroke_rounded(row_r.inset(0.5), 7.0, 1.0, th.border);
+        c.fill_rounded(row_r, 10.0, if hov { th.card_hover } else { th.card_bg });
+        c.stroke_rounded(row_r.inset(0.5), 10.0, 1.0, th.border);
         c.draw_text(
             &act.name,
             RectF::new(row_r.x + 12.0, row_r.y, row_r.w - 96.0, row_r.h),
@@ -1022,8 +1004,8 @@ fn draw_sidebar_actions(
                 break;
             }
             let hov = hover_pt.map(|(x, y)| row_r.contains(x, y)).unwrap_or(false);
-            c.fill_rounded(row_r, 7.0, if hov { th.card_hover } else { th.card_bg });
-            c.stroke_rounded(row_r.inset(0.5), 7.0, 1.0, th.border);
+            c.fill_rounded(row_r, 10.0, if hov { th.card_hover } else { th.card_bg });
+            c.stroke_rounded(row_r.inset(0.5), 10.0, 1.0, th.border);
 
             let title = if item.title.trim().is_empty() {
                 tr(&lang, "CommonTextUntitled").to_string()
@@ -1091,6 +1073,93 @@ pub fn draw_settings_content(
 ) {
     let lang = st.lang().to_string();
     let s = st.settings_mgr.settings.clone();
+
+    // Aurora Glass settings navigation: fixed left rail with seven categories.
+    let nav_w = if area.w >= 560.0 {
+        158.0
+    } else if area.w >= 400.0 {
+        126.0
+    } else {
+        104.0
+    };
+    let nav_r = RectF::new(area.x, area.y, nav_w, area.h);
+    c.fill_rect(nav_r, th.card_bg.with_alpha_override(10));
+
+    let nav_items: [(&str, &str, usize); 7] = [
+        (tr(&lang, "WindowModeTitle"), "常", 0),
+        (tr(&lang, "SidebarClipboard"), "剪", 1),
+        (tr(&lang, "SettingsTabPrivacy"), "隐", 2),
+        (tr(&lang, "StoragePathTitle"), "存", 3),
+        (tr(&lang, "AppearanceTitle"), "外", 4),
+        (tr(&lang, "SettingsTabHotkeys"), "热", 5),
+        (tr(&lang, "SettingsTabTools"), "工", 6),
+    ];
+    for (i, (label, mark, category)) in nav_items.into_iter().enumerate() {
+        let item_r = RectF::new(
+            nav_r.x + 10.0,
+            nav_r.y + 14.0 + i as f32 * 38.0,
+            nav_r.w - 20.0,
+            34.0,
+        );
+        let active = st.settings_category == category;
+        let hov = hover_pt
+            .map(|(hx, hy)| item_r.contains(hx, hy))
+            .unwrap_or(false);
+        if active {
+            c.fill_rounded(item_r, 10.0, th.accent_soft);
+            c.stroke_rounded(
+                item_r.inset(0.5),
+                10.0,
+                1.0,
+                th.accent.with_alpha_override(120),
+            );
+            c.fill_rect(
+                RectF::new(item_r.x, item_r.y + 7.0, 2.0, item_r.h - 14.0),
+                th.accent,
+            );
+        } else if hov {
+            c.fill_rounded(item_r, 10.0, th.card_hover);
+        }
+        let dot_r = RectF::new(item_r.x + 8.0, item_r.y + 7.0, 20.0, 20.0);
+        if active {
+            c.fill_rounded_gradient(dot_r, 6.0, th.accent_start, th.accent_end);
+        } else {
+            c.fill_rounded(dot_r, 6.0, th.card_bg);
+            c.stroke_rounded(dot_r.inset(0.5), 6.0, 1.0, th.border);
+        }
+        c.draw_text(
+            mark,
+            dot_r,
+            FontRole::Ui105,
+            if active { th.on_accent } else { th.text_secondary },
+            TextAlign::Center,
+            true,
+        );
+        c.draw_text(
+            label,
+            RectF::new(item_r.x + 37.0, item_r.y, item_r.w - 42.0, item_r.h),
+            FontRole::Ui105,
+            if active { th.text_primary } else { th.text_secondary },
+            TextAlign::Left,
+            true,
+        );
+        st.push_hit(item_r, UiAction::SelectSettingsCategory(category), true);
+    }
+    c.draw_line(
+        nav_r.x + nav_w - 0.5,
+        nav_r.y,
+        nav_r.x + nav_w - 0.5,
+        nav_r.y + nav_r.h,
+        1.0,
+        th.border,
+    );
+
+    let area = RectF::new(
+        area.x + nav_w,
+        area.y,
+        (area.w - nav_w).max(180.0),
+        area.h,
+    );
     let pad = 14.0;
     let w = area.w - pad * 2.0;
     let header_h = 50.0;
@@ -1099,50 +1168,14 @@ pub fn draw_settings_content(
     st.push_hit_clip(area);
     let hover_in = hover_pt.filter(|&(hx, hy)| area.contains(hx, hy));
 
-    let tab_items: Vec<(&str, bool, UiAction)> = vec![
-        (
-            tr(&lang, "WindowModeTitle"),
-            st.settings_category == 0,
-            UiAction::SelectSettingsCategory(0),
-        ),
-        (
-            tr(&lang, "AppearanceTitle"),
-            st.settings_category == 1,
-            UiAction::SelectSettingsCategory(1),
-        ),
-        (
-            tr(&lang, "SettingsTabPrivacy"),
-            st.settings_category == 2,
-            UiAction::SelectSettingsCategory(2),
-        ),
-        (
-            tr(&lang, "StoragePathTitle"),
-            st.settings_category == 3,
-            UiAction::SelectSettingsCategory(3),
-        ),
-        (
-            tr(&lang, "SettingsTabTools"),
-            st.settings_category == 4,
-            UiAction::SelectSettingsCategory(4),
-        ),
-    ];
-    draw_segmented(
-        c,
-        st,
-        th,
-        RectF::new(area.x + pad, area.y + 10.0, w, 28.0),
-        &tab_items,
-        hover_pt,
-    );
-
     let panel_r = RectF::new(
         area.x + pad,
         area.y + header_h + 4.0,
         w,
         (area.h - header_h - 12.0).max(20.0),
     );
-    c.fill_rounded(panel_r, 10.0, th.card_bg);
-    c.stroke_rounded(panel_r.inset(0.5), 10.0, 1.0, th.border);
+    c.fill_rounded(panel_r, 13.0, th.card_bg);
+    c.stroke_rounded(panel_r.inset(0.5), 13.0, 1.0, th.border);
 
     let content_clip = RectF::new(
         area.x,
@@ -1190,40 +1223,6 @@ pub fn draw_settings_content(
         hover_in,
     );
     y += 34.0;
-
-    // Main Hotkey quick presets
-    let cur_hk = format!("{}+{}", s.hotkey_modifiers, s.hotkey_key);
-    draw_segmented(
-        c,
-        st,
-        th,
-        RectF::new(area.x + pad, y, w, 26.0),
-        &[
-            (
-                "Win+V",
-                cur_hk.eq_ignore_ascii_case("Win+V"),
-                UiAction::SetMainHotkey("Win", "V"),
-            ),
-            (
-                "Alt+V",
-                cur_hk.eq_ignore_ascii_case("Alt+V"),
-                UiAction::SetMainHotkey("Alt", "V"),
-            ),
-            (
-                "Ctrl+Shift+V",
-                cur_hk.eq_ignore_ascii_case("Ctrl+Shift+V")
-                    || cur_hk.eq_ignore_ascii_case("Control+Shift+V"),
-                UiAction::SetMainHotkey("Ctrl+Shift", "V"),
-            ),
-            (
-                "Alt+Q",
-                cur_hk.eq_ignore_ascii_case("Alt+Q"),
-                UiAction::SetMainHotkey("Alt", "Q"),
-            ),
-        ],
-        hover_in,
-    );
-    y += 32.0;
 
     // Language
     draw_segmented(
@@ -1393,7 +1392,7 @@ pub fn draw_settings_content(
     y += 36.0;
     }
 
-    if st.settings_category == 1 {
+    if st.settings_category == 4 {
     section_title(c, &mut y, tr(&lang, "AppearanceTitle"));
     let themes: [(&'static str, &str); 6] = [
         ("Dark", tr(&lang, "ThemeDarkShort")),
@@ -1541,8 +1540,8 @@ pub fn draw_settings_content(
     y += 38.0;
     }
 
-    if st.settings_category == 3 {
-    section_title(c, &mut y, tr(&lang, "StoragePathTitle"));
+    if st.settings_category == 1 {
+    section_title(c, &mut y, tr(&lang, "SidebarClipboard"));
     draw_toggle_row(
         c,
         st,
@@ -1710,6 +1709,10 @@ pub fn draw_settings_content(
     );
     y += 32.0;
 
+    }
+
+    if st.settings_category == 3 {
+    section_title(c, &mut y, tr(&lang, "StoragePathTitle"));
     draw_toggle_row(
         c,
         st,
@@ -1761,7 +1764,43 @@ pub fn draw_settings_content(
     y += 36.0;
     }
 
-    if st.settings_category == 4 {
+    if st.settings_category == 5 {
+    section_title(c, &mut y, tr(&lang, "SettingsTabHotkeys"));
+    let cur_hk = format!("{}+{}", s.hotkey_modifiers, s.hotkey_key);
+    draw_segmented(
+        c,
+        st,
+        th,
+        RectF::new(area.x + pad, y, w, 26.0),
+        &[
+            (
+                "Win+V",
+                cur_hk.eq_ignore_ascii_case("Win+V"),
+                UiAction::SetMainHotkey("Win", "V"),
+            ),
+            (
+                "Alt+V",
+                cur_hk.eq_ignore_ascii_case("Alt+V"),
+                UiAction::SetMainHotkey("Alt", "V"),
+            ),
+            (
+                "Ctrl+Shift+V",
+                cur_hk.eq_ignore_ascii_case("Ctrl+Shift+V")
+                    || cur_hk.eq_ignore_ascii_case("Control+Shift+V"),
+                UiAction::SetMainHotkey("Ctrl+Shift", "V"),
+            ),
+            (
+                "Alt+Q",
+                cur_hk.eq_ignore_ascii_case("Alt+Q"),
+                UiAction::SetMainHotkey("Alt", "Q"),
+            ),
+        ],
+        hover_in,
+    );
+    y += 32.0;
+    }
+
+    if st.settings_category == 6 {
     section_title(c, &mut y, tr(&lang, "SettingsTabTools"));
     let half = (w - 8.0) * 0.5;
     let ocr_lbl = if let Some((done, total)) = st.ocr_backfill_progress {
