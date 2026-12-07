@@ -445,7 +445,7 @@ unsafe fn paint_tpl_dialog(hwnd: HWND, d: &mut TplDialogData) {
         tr(&d.lang, "TemplateDialogConfirm"),
         ok_r,
         FontRole::Ui115Med,
-        Rgba::new(255, 255, 255, 255),
+        d.spec.on_accent.with_alpha(255),
         TextAlign::Center,
         true,
     );

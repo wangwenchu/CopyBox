@@ -8,7 +8,7 @@ use crate::state::{ActiveOverlay, AppState, FocusedField, UiAction};
 use crate::widgets::{
     draw_card, draw_external_batch_bar, draw_icon_btn, draw_multi_select_bar, draw_pill_btn,
     draw_scrollbar, draw_text_input, draw_toast, draw_window_chrome, multi_select_bar_height,
-    ThemeRuntime,
+    RgbaAlphaExt, ThemeRuntime,
 };
 
 pub fn render_centered(
@@ -45,12 +45,12 @@ pub fn render_centered(
     let lx = 14.0;
     let ly = 13.0;
     let ls = 20.0;
-    c.fill_rounded(RectF::new(lx, ly, ls, ls), 5.5, Rgba::new(0x25, 0x63, 0xEB, 255));
+    c.fill_rounded(RectF::new(lx, ly, ls, ls), 5.5, th.accent_start);
     c.stroke_rounded(
         RectF::new(lx + 0.5, ly + 0.5, ls - 1.0, ls - 1.0),
         5.0,
         0.9,
-        Rgba::new(0x7D, 0xD3, 0xFC, 145),
+        th.accent_end.with_alpha_override(145),
     );
     // Frosted back card peeking to the left
     c.fill_rounded(
@@ -67,7 +67,7 @@ pub fn render_centered(
     c.fill_rounded(
         RectF::new(lx + 8.6, ly + 3.4, 5.2, 2.4),
         1.2,
-        Rgba::new(0xBF, 0xDB, 0xFE, 255),
+        th.accent_end,
     );
     c.draw_line(
         lx + 8.6,
@@ -75,7 +75,7 @@ pub fn render_centered(
         lx + 13.8,
         ly + 9.4,
         1.1,
-        Rgba::new(0x94, 0xA3, 0xB8, 175),
+        th.text_tertiary.with_alpha_override(175),
     );
     c.draw_line(
         lx + 8.6,
@@ -83,7 +83,7 @@ pub fn render_centered(
         lx + 12.4,
         ly + 12.2,
         1.1,
-        Rgba::new(0x94, 0xA3, 0xB8, 150),
+        th.text_tertiary.with_alpha_override(150),
     );
     c.draw_text(
         tr(&lang, "AppTitle"),

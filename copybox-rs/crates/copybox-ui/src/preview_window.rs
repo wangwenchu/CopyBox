@@ -551,8 +551,8 @@ pub fn render_preview_card(
     } else if is_masked {
         let masked = inspect_and_mask(&item.content).masked_text;
         let box_r = RectF::new(body.x, body.y, body.w, body.h);
-        c.fill_rounded(box_r, 7.0, Rgba::new(0xF5, 0x9E, 0x0B, 22));
-        c.stroke_rounded(box_r.inset(0.5), 7.0, 1.0, Rgba::new(0xF5, 0x9E, 0x0B, 90));
+        c.fill_rounded(box_r, 7.0, th.amber.with_alpha_override(22));
+        c.stroke_rounded(box_r.inset(0.5), 7.0, 1.0, th.amber.with_alpha_override(90));
         c.draw_text(
             &masked,
             box_r.inset(8.0),

@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Once;
 
-use copybox_core::theme::Rgba;
+use copybox_core::theme::DARK_SPEC;
 use windows::core::{w, PCWSTR};
 use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Direct2D::Common::{D2D_RECT_F, D2D_SIZE_U};
@@ -329,7 +329,7 @@ unsafe fn paint_pin_window(hwnd: HWND, d: &mut PinWindowData) {
     let dip_h = px_h as f32 / d.dpi_scale;
 
     rt.BeginDraw();
-    rt.Clear(Some(&crate::gfx::d2d_color(Rgba::new(0x14, 0x14, 0x18, 255))));
+    rt.Clear(Some(&crate::gfx::d2d_color(DARK_SPEC.canvas.with_alpha(255))));
     if let Some(ref bmp) = d.bitmap {
         let dest = D2D_RECT_F {
             left: 0.0,
@@ -348,9 +348,9 @@ unsafe fn paint_pin_window(hwnd: HWND, d: &mut PinWindowData) {
         4.0,
         1.5,
         if d.hovered {
-            Rgba::new(0x3B, 0x82, 0xF6, 220)
+            DARK_SPEC.accent_start.with_alpha(220)
         } else {
-            Rgba::new(0x45, 0x45, 0x52, 180)
+            DARK_SPEC.border.with_alpha(180)
         },
     );
 
@@ -358,8 +358,13 @@ unsafe fn paint_pin_window(hwnd: HWND, d: &mut PinWindowData) {
         // Close button top-right
         let cr = RectF::new((dip_w - 28.0).max(4.0), 6.0, 22.0, 22.0);
         d.close_rect = cr;
-        canvas.fill_rounded(cr, 11.0, Rgba::new(0x11, 0x11, 0x14, 200));
-        draw_icon(&canvas, IconKind::Close, cr.inset(5.0), Rgba::new(255, 255, 255, 240));
+        canvas.fill_rounded(cr, 11.0, DARK_SPEC.surface.with_alpha(200));
+        draw_icon(
+            &canvas,
+            IconKind::Close,
+            cr.inset(5.0),
+            DARK_SPEC.text_primary.with_alpha(240),
+        );
 
         // Bottom HUD zoom & opacity badge
         let hud = format!(
@@ -369,12 +374,12 @@ unsafe fn paint_pin_window(hwnd: HWND, d: &mut PinWindowData) {
         );
         let hw = (d.gfx.measure_text_width(&hud, FontRole::Mono10) + 16.0).min(dip_w - 12.0);
         let hr = RectF::new(6.0, (dip_h - 24.0).max(6.0), hw, 18.0);
-        canvas.fill_rounded(hr, 5.0, Rgba::new(0x11, 0x11, 0x14, 195));
+        canvas.fill_rounded(hr, 5.0, DARK_SPEC.surface.with_alpha(195));
         canvas.draw_text(
             &hud,
             hr,
             FontRole::Mono10,
-            Rgba::new(244, 244, 245, 240),
+            DARK_SPEC.text_primary.with_alpha(240),
             TextAlign::Center,
             true,
         );

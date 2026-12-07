@@ -19,9 +19,15 @@ pub struct ThemeRuntime {
     pub border: Rgba,
     pub text_primary: Rgba,
     pub text_secondary: Rgba,
+    pub text_tertiary: Rgba,
     pub accent: Rgba,
+    pub accent_start: Rgba,
+    pub accent_end: Rgba,
+    pub on_accent: Rgba,
     pub accent_soft: Rgba,
     pub danger: Rgba,
+    pub purple: Rgba,
+    pub amber: Rgba,
     pub code_bg: Rgba,
     pub input_bg: Rgba,
 }
@@ -48,9 +54,15 @@ impl ThemeRuntime {
             border: spec.border.with_alpha(border_a),
             text_primary: spec.text_primary.with_alpha(255),
             text_secondary: spec.text_secondary.with_alpha(255),
+            text_tertiary: spec.text_tertiary.with_alpha(255),
             accent: spec.accent.with_alpha(255),
+            accent_start: spec.accent_start.with_alpha(255),
+            accent_end: spec.accent_end.with_alpha(255),
+            on_accent: spec.on_accent.with_alpha(255),
             accent_soft,
-            danger: Rgba::new(0xEF, 0x44, 0x44, 255),
+            danger: spec.danger.with_alpha(255),
+            purple: spec.purple.with_alpha(255),
+            amber: spec.amber.with_alpha(255),
             code_bg: spec.code_bg.with_alpha(alphas.card_alpha.max(180)),
             input_bg: spec.input_bg.with_alpha(input_a),
         }
@@ -103,7 +115,7 @@ pub fn draw_window_chrome(
         c.push_clip(bounds);
         let _ = c.draw_image_cover(&s.custom_background_image_path, bounds, 1280);
         let ov_a = (s.background_overlay_opacity.clamp(0.15, 0.92) * 255.0).round() as u8;
-        c.fill_rect(bounds, Rgba::new(0x10, 0x10, 0x14, ov_a));
+        c.fill_rect(bounds, th.spec.canvas.with_alpha(ov_a));
         c.pop_clip();
     } else if radius > 0.5 {
         c.fill_rounded(bounds, radius, th.canvas_bg);
@@ -154,7 +166,7 @@ pub fn draw_icon_btn(
         c.fill_rounded(rect, 6.0, th.accent_soft);
     } else if hovered {
         let bg = if danger {
-            Rgba::new(0xEF, 0x44, 0x44, 34)
+            th.danger.with_alpha_override(34)
         } else {
             th.card_hover
         };
@@ -221,26 +233,21 @@ pub fn draw_pill_btn(
     let (bg, border, fg) = if primary_accent {
         (
             if hovered {
-                Rgba::new(
-                    th.accent.r.saturating_add(14),
-                    th.accent.g.saturating_add(14),
-                    th.accent.b.saturating_add(14),
-                    255,
-                )
+                th.accent_end
             } else {
                 th.accent
             },
             th.accent,
-            Rgba::new(255, 255, 255, 255),
+            th.on_accent,
         )
     } else if danger {
         (
             if hovered {
-                Rgba::new(0xEF, 0x44, 0x44, 42)
+                th.danger.with_alpha_override(42)
             } else {
-                Rgba::new(0xEF, 0x44, 0x44, 22)
+                th.danger.with_alpha_override(22)
             },
-            Rgba::new(0xEF, 0x44, 0x44, 110),
+            th.danger.with_alpha_override(110),
             th.danger,
         )
     } else if active {
@@ -349,9 +356,9 @@ pub fn draw_toggle_row(
     let track_col = if checked {
         th.accent
     } else if th.spec.is_light {
-        Rgba::new(0xCB, 0xCB, 0xD2, 255)
+        th.text_secondary.with_alpha_override(120)
     } else {
-        Rgba::new(0x34, 0x34, 0x3E, 255)
+        th.text_tertiary.with_alpha_override(160)
     };
     c.fill_rounded(sw, 9.0, track_col);
     let kx = if checked {
@@ -616,7 +623,7 @@ pub fn draw_card(
             &order.to_string(),
             br,
             FontRole::Mono10,
-            Rgba::new(255, 255, 255, 255),
+            th.on_accent,
             TextAlign::Center,
             true,
         );
@@ -657,12 +664,12 @@ pub fn draw_card(
         let badge = tr(&lang, "OcrMatchedBadge");
         let bw = 32.0;
         let br = RectF::new(chip_x, top_y + 1.0, bw, 16.0);
-        c.fill_rounded(br, 4.0, Rgba::new(0x10, 0xB9, 0x81, 36));
+        c.fill_rounded(br, 4.0, th.accent_start.with_alpha_override(36));
         c.draw_text(
             badge,
             br,
             FontRole::Ui10,
-            Rgba::new(0x10, 0xB9, 0x81, 255),
+            th.accent_start,
             TextAlign::Center,
             true,
         );
@@ -674,12 +681,12 @@ pub fn draw_card(
         let label = tr(&lang, sk.badge_key);
         let bw = (c.gfx.measure_text_width(label, FontRole::Ui10) + 12.0).min(68.0);
         let br = RectF::new(chip_x, top_y + 1.0, bw, 16.0);
-        c.fill_rounded(br, 4.0, Rgba::new(0xF5, 0x9E, 0x0B, 34));
+        c.fill_rounded(br, 4.0, th.amber.with_alpha_override(34));
         c.draw_text(
             label,
             br,
             FontRole::Ui10,
-            Rgba::new(0xF5, 0x9E, 0x0B, 255),
+            th.amber,
             TextAlign::Center,
             true,
         );
@@ -910,19 +917,19 @@ pub fn draw_external_batch_bar(
 ) {
     let lang = st.lang().to_string();
     let count = st.external_batch_items.len();
-    let emerald = Rgba::new(0x10, 0xB9, 0x81, 255);
-    c.fill_rounded(rect, 8.0, Rgba::new(0x10, 0xB9, 0x81, 28));
-    c.stroke_rounded(rect.inset(0.5), 8.0, 1.0, Rgba::new(0x10, 0xB9, 0x81, 125));
+    let batch_accent = th.accent_start;
+    c.fill_rounded(rect, 8.0, th.accent_start.with_alpha_override(28));
+    c.stroke_rounded(rect.inset(0.5), 8.0, 1.0, th.accent_start.with_alpha_override(125));
 
-    // Active green pulse dot + count title
-    c.fill_circle(rect.x + 12.0, rect.y + rect.h * 0.5, 4.0, emerald);
+    // Active pulse dot + count title
+    c.fill_circle(rect.x + 12.0, rect.y + rect.h * 0.5, 4.0, batch_accent);
     let title = tr_fmt1(&lang, "ExtBatchTitle", count);
     let btns_w = if rect.w >= 480.0 { 200.0 } else { 148.0 };
     c.draw_text(
         &title,
         RectF::new(rect.x + 22.0, rect.y, (rect.w - btns_w - 28.0).max(40.0), rect.h),
         FontRole::Ui115Med,
-        emerald,
+        batch_accent,
         TextAlign::Left,
         true,
     );
@@ -1226,15 +1233,11 @@ pub fn draw_toast(c: &Canvas<'_>, st: &mut AppState, th: &ThemeRuntime, bounds: 
         th_h,
     );
     let bg = if th.spec.is_light {
-        Rgba::new(0x1D, 0x1D, 0x1F, 236)
+        th.spec.header.with_alpha(240)
     } else {
-        Rgba::new(0xF4, 0xF4, 0xF5, 240)
+        th.spec.surface.with_alpha(248)
     };
-    let fg = if th.spec.is_light {
-        Rgba::new(255, 255, 255, 255)
-    } else {
-        Rgba::new(0x11, 0x11, 0x14, 255)
-    };
+    let fg = th.text_primary;
     c.fill_rounded(r, 14.0, bg);
     c.draw_text(&msg, r, FontRole::Ui115Med, fg, TextAlign::Center, true);
 }
