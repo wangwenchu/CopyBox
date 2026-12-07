@@ -280,32 +280,6 @@ pub fn render_sidebar(
         true,
     );
 
-    // Batch controls stay reachable without occupying the prototype title/search rows.
-    let mini = 18.0;
-    let ext_r = RectF::new(hint_r.x - 8.0 - mini, footer_r.y + 6.0, mini, mini);
-    let multi_r = RectF::new(ext_r.x - 6.0 - mini, footer_r.y + 6.0, mini, mini);
-    draw_icon_btn(
-        c,
-        st,
-        &th,
-        multi_r,
-        IconKind::CheckSquare,
-        st.multi_select_mode || !st.selected_card_ids.is_empty(),
-        false,
-        hover_pt.map(|(x, y)| multi_r.contains(x, y)).unwrap_or(false),
-        UiAction::ToggleMultiSelectMode,
-    );
-    draw_icon_btn(
-        c,
-        st,
-        &th,
-        ext_r,
-        IconKind::LayersPlus,
-        st.external_batch_active,
-        false,
-        hover_pt.map(|(x, y)| ext_r.contains(x, y)).unwrap_or(false),
-        UiAction::ToggleExternalBatch,
-    );
 
     // Modals / Overlays
     draw_active_overlay(c, st, &th, bounds, hover_pt);
@@ -2099,6 +2073,29 @@ pub fn draw_settings_content(
 
     if st.settings_category == 6 {
     section_title(c, &mut y, tr(&lang, "SettingsTabTools"));
+    draw_toggle_row(
+        c,
+        st,
+        th,
+        RectF::new(area.x + pad, y, w, 28.0),
+        tr(&lang, "TipMultiSelect"),
+        st.multi_select_mode || !st.selected_card_ids.is_empty(),
+        hover_in,
+        UiAction::ToggleMultiSelectMode,
+    );
+    y += 30.0;
+    draw_toggle_row(
+        c,
+        st,
+        th,
+        RectF::new(area.x + pad, y, w, 28.0),
+        tr(&lang, "TipExternalBatch"),
+        st.external_batch_active,
+        hover_in,
+        UiAction::ToggleExternalBatch,
+    );
+    y += 34.0;
+
     let half = (w - 8.0) * 0.5;
     let ocr_lbl = if let Some((done, total)) = st.ocr_backfill_progress {
         tr_fmt2(&lang, "BtnBackfillOcrWorking", done, total)
