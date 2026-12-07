@@ -116,6 +116,29 @@ pub fn draw_window_chrome(
     }
 }
 
+fn action_tooltip(lang: &str, action: &UiAction) -> Option<String> {
+    let key = match action {
+        UiAction::ClearHistoryConfirm => "TipClearHistory",
+        UiAction::ToggleLanOverlay => "TipLanSync",
+        UiAction::QuickToggleTheme | UiAction::SysToggleWinTheme => "TipToggleTheme",
+        UiAction::TogglePinWindow => "TipPinWindow",
+        UiAction::OpenSettings => "TipSettings",
+        UiAction::ToggleMultiSelectMode => "TipMultiSelect",
+        UiAction::ToggleExternalBatch => "TipExternalBatch",
+        UiAction::ToggleScratchpad => "TipScratchpad",
+        UiAction::CopyScratchpad | UiAction::CopyCommonText(_) | UiAction::CardCopy(_) => "TipCopy",
+        UiAction::ClearScratchpad | UiAction::ClearQueue => "TipClear",
+        UiAction::MoveActionsModule(_, up) => {
+            if *up { "TipMoveUp" } else { "TipMoveDown" }
+        }
+        UiAction::MediaPrev => "TipMediaPrev",
+        UiAction::MediaPlayPause => "TipMediaPlayPause",
+        UiAction::MediaNext => "TipMediaNext",
+        _ => return None,
+    };
+    Some(tr(lang, key).to_string())
+}
+
 pub fn draw_icon_btn(
     c: &Canvas<'_>,
     st: &mut AppState,
@@ -153,6 +176,33 @@ pub fn draw_icon_btn(
         14.0,
     );
     draw_icon(c, icon, ir, col);
+    if hovered {
+        let lang = st.lang().to_string();
+        if let Some(label) = action_tooltip(&lang, &action) {
+            let tt_h = 18.0;
+            let tt_w = c.gfx.measure_text_width(&label, FontRole::Ui10) + 12.0;
+            let tt_r = RectF::new(
+                rect.x + (rect.w - tt_w) * 0.5,
+                if rect.y >= 24.0 {
+                    rect.y - tt_h - 4.0
+                } else {
+                    rect.y + rect.h + 4.0
+                },
+                tt_w,
+                tt_h,
+            );
+            c.fill_rounded(tt_r, 6.0, th.spec.surface.with_alpha(252));
+            c.stroke_rounded(tt_r.inset(0.5), 6.0, 1.0, th.border);
+            c.draw_text(
+                &label,
+                tt_r,
+                FontRole::Ui10,
+                th.text_primary,
+                TextAlign::Center,
+                true,
+            );
+        }
+    }
     st.push_hit(rect, action, true);
 }
 
@@ -553,8 +603,8 @@ pub fn draw_card(
     let in_queue = st.paste_queue.iter().any(|q| q.id == item.id);
 
     // Top metadata row (20px)
-    let pad_x = 10.0;
-    let top_y = rect.y + 7.0;
+    let pad_x = 12.0;
+    let top_y = rect.y + 9.0;
     let mut chip_x = rect.x + pad_x;
 
     // Multi-select numbered badge or checkbox
@@ -718,9 +768,9 @@ pub fn draw_card(
     // Body region
     let body = RectF::new(
         rect.x + pad_x,
-        rect.y + 30.0,
+        rect.y + 34.0,
         rect.w - pad_x * 2.0,
-        (rect.h - 38.0).max(20.0),
+        (rect.h - 42.0).max(20.0),
     );
 
     if item.is_image() {

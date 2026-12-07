@@ -117,7 +117,7 @@ mod tests {
         };
 
         let gfx = GfxContext::new().expect("GfxContext::new");
-        let out_dir = PathBuf::from(r"C:\Users\47389\AppData\Local\Temp\copybox_v4_previews");
+        let out_dir = std::env::temp_dir().join("copybox_v4_previews");
         std::fs::create_dir_all(&out_dir).unwrap();
 
         // 1. Sidebar Dark (with card 1 hovered to verify hover action bar!)

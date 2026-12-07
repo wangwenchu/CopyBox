@@ -300,9 +300,9 @@ pub fn render_centered(
     let footer_h = 30.0;
     let grid_r = RectF::new(0.0, y, dip_w, (dip_h - footer_h - y).max(60.0));
     let cols = 2usize;
-    let gap = 10.0;
+    let gap = 12.0;
     let col_w = (dip_w - pad * 2.0 - gap) * 0.5;
-    let card_h = 122.0;
+    let card_h = 128.0;
     let rows = (st.cards.len() + cols - 1) / cols;
     let total_h = rows as f32 * (card_h + gap) + 12.0;
     st.list_max_scroll = (total_h - grid_r.h).max(0.0);

@@ -445,7 +445,7 @@ fn draw_sidebar_clipboard(
 
     // Virtualized Card List
     let list_r = RectF::new(area.x, y, area.w, (area.y + area.h - y).max(40.0));
-    let gap = 7.0;
+    let gap = 11.0;
     let total_h: f32 = st
         .cards
         .iter()
@@ -1069,27 +1069,83 @@ pub fn draw_settings_content(
     let s = st.settings_mgr.settings.clone();
     let pad = 14.0;
     let w = area.w - pad * 2.0;
+    let header_h = 50.0;
 
     c.push_clip(area);
     st.push_hit_clip(area);
     let hover_in = hover_pt.filter(|&(hx, hy)| area.contains(hx, hy));
-    let start_y = area.y + 10.0 - st.settings_scroll_y;
+
+    let tab_items: Vec<(&str, bool, UiAction)> = vec![
+        (
+            tr(&lang, "WindowModeTitle"),
+            st.settings_category == 0,
+            UiAction::SelectSettingsCategory(0),
+        ),
+        (
+            tr(&lang, "AppearanceTitle"),
+            st.settings_category == 1,
+            UiAction::SelectSettingsCategory(1),
+        ),
+        (
+            tr(&lang, "SettingsTabPrivacy"),
+            st.settings_category == 2,
+            UiAction::SelectSettingsCategory(2),
+        ),
+        (
+            tr(&lang, "StoragePathTitle"),
+            st.settings_category == 3,
+            UiAction::SelectSettingsCategory(3),
+        ),
+        (
+            tr(&lang, "SettingsTabTools"),
+            st.settings_category == 4,
+            UiAction::SelectSettingsCategory(4),
+        ),
+    ];
+    draw_segmented(
+        c,
+        st,
+        th,
+        RectF::new(area.x + pad, area.y + 10.0, w, 28.0),
+        &tab_items,
+        hover_pt,
+    );
+
+    let panel_r = RectF::new(
+        area.x + pad,
+        area.y + header_h + 4.0,
+        w,
+        (area.h - header_h - 12.0).max(20.0),
+    );
+    c.fill_rounded(panel_r, 10.0, th.card_bg);
+    c.stroke_rounded(panel_r.inset(0.5), 10.0, 1.0, th.border);
+
+    let content_clip = RectF::new(
+        area.x,
+        area.y + header_h,
+        area.w,
+        (area.h - header_h).max(20.0),
+    );
+    c.push_clip(content_clip);
+    st.push_hit_clip(content_clip);
+
+    let start_y = area.y + header_h + 14.0 - st.settings_scroll_y;
     let mut y = start_y;
 
     let section_title = |c: &Canvas<'_>, y: &mut f32, title: &str| {
         c.draw_text(
             title,
-            RectF::new(area.x + pad + 2.0, *y, w, 18.0),
-            FontRole::Ui105,
-            th.text_secondary,
+            RectF::new(area.x + pad + 10.0, *y, w - 20.0, 18.0),
+            FontRole::Ui115Med,
+            th.text_primary,
             TextAlign::Left,
             true,
         );
-        *y += 22.0;
+        *y += 26.0;
     };
 
-    // 1. General
-    section_title(c, &mut y, tr(&lang, "WindowModeTitle"));
+    if st.settings_category == 0 {
+        section_title(c, &mut y, tr(&lang, "WindowModeTitle"));
     draw_segmented(
         c,
         st,
@@ -1160,7 +1216,6 @@ pub fn draw_settings_content(
     y += 34.0;
 
     // Dock Edge (Left / Right / Auto cursor-follow)
-    let half = (w - 8.0) * 0.5;
     c.draw_text(
         tr(&lang, "DockEdgeLabel"),
         RectF::new(area.x + pad + 2.0, y, w, 16.0),
@@ -1312,8 +1367,9 @@ pub fn draw_settings_content(
         UiAction::ToggleHideTrayIcon,
     );
     y += 36.0;
+    }
 
-    // 2. Appearance
+    if st.settings_category == 1 {
     section_title(c, &mut y, tr(&lang, "AppearanceTitle"));
     let themes: [(&'static str, &str); 6] = [
         ("Dark", tr(&lang, "ThemeDarkShort")),
@@ -1398,8 +1454,9 @@ pub fn draw_settings_content(
         UiAction::ToggleSoundEffects,
     );
     y += 36.0;
+    }
 
-    // 3. Privacy & DND
+    if st.settings_category == 2 {
     section_title(c, &mut y, tr(&lang, "SmartGuardTitle"));
     draw_toggle_row(
         c,
@@ -1458,8 +1515,9 @@ pub fn draw_settings_content(
         false,
     );
     y += 38.0;
+    }
 
-    // 4. Storage & Behavior
+    if st.settings_category == 3 {
     section_title(c, &mut y, tr(&lang, "StoragePathTitle"));
     draw_toggle_row(
         c,
@@ -1677,8 +1735,11 @@ pub fn draw_settings_content(
         UiAction::BrowseStorageDir,
     );
     y += 36.0;
+    }
 
-    // 5. Tools: OCR Backfill, Backup Export/Import, Stats, Clear & Exit
+    if st.settings_category == 4 {
+    section_title(c, &mut y, tr(&lang, "SettingsTabTools"));
+    let half = (w - 8.0) * 0.5;
     let ocr_lbl = if let Some((done, total)) = st.ocr_backfill_progress {
         tr_fmt2(&lang, "BtnBackfillOcrWorking", done, total)
     } else {
@@ -1771,14 +1832,24 @@ pub fn draw_settings_content(
         UiAction::ExitApp,
     );
     y += 40.0;
+    }
 
     let total_content_h = y - start_y;
-    st.settings_max_scroll = (total_content_h - area.h).max(0.0);
+    let view_h = (area.h - header_h - 12.0).max(40.0);
+    st.settings_max_scroll = (total_content_h - view_h).max(0.0);
     st.settings_scroll_y = st.settings_scroll_y.clamp(0.0, st.settings_max_scroll);
 
     st.pop_hit_clip();
     c.pop_clip();
-    draw_scrollbar(c, th, area, st.settings_scroll_y, st.settings_max_scroll);
+    st.pop_hit_clip();
+    c.pop_clip();
+    draw_scrollbar(
+        c,
+        th,
+        content_clip,
+        st.settings_scroll_y,
+        st.settings_max_scroll,
+    );
 }
 
 pub fn draw_active_overlay(

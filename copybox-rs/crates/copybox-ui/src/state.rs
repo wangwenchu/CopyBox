@@ -128,6 +128,7 @@ pub enum UiAction {
     ToggleVolumeMute,
 
     // Settings Controls
+    SelectSettingsCategory(usize),
     SetWindowMode(&'static str),
     SetMainHotkey(&'static str, &'static str),
     SetLanguage(&'static str),
@@ -209,6 +210,7 @@ pub struct AppState {
     pub external_batch_items: Vec<ClipboardItem>,
 
     pub sidebar_view: SidebarView,
+    pub settings_category: usize,
     pub overlay: ActiveOverlay,
     pub focused: FocusedField,
     pub is_pinned: bool,
@@ -303,6 +305,7 @@ impl AppState {
             external_batch_active: false,
             external_batch_items: Vec::new(),
             sidebar_view: SidebarView::Clipboard,
+            settings_category: 0,
             overlay: ActiveOverlay::None,
             focused: FocusedField::None,
             is_pinned: false,

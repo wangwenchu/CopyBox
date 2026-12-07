@@ -1582,6 +1582,11 @@ impl WindowHost {
                 self.state.focused = FocusedField::None;
                 self.sync_hw_timer();
             }
+            UiAction::SelectSettingsCategory(idx) => {
+                self.state.settings_category = idx;
+                self.state.settings_scroll_y = 0.0;
+                self.state.focused = FocusedField::None;
+            }
             UiAction::OpenSettings => {
                 self.state.settings_scroll_y = 0.0;
                 self.state.focused = FocusedField::None;
