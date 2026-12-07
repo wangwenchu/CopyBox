@@ -45,7 +45,7 @@ pub fn render_centered(
     let lx = 14.0;
     let ly = 13.0;
     let ls = 20.0;
-    c.fill_rounded(RectF::new(lx, ly, ls, ls), 5.5, th.accent_start);
+    c.fill_rounded_gradient(RectF::new(lx, ly, ls, ls), 5.5, th.accent_start, th.accent_end);
     c.stroke_rounded(
         RectF::new(lx + 0.5, ly + 0.5, ls - 1.0, ls - 1.0),
         5.0,
@@ -300,9 +300,9 @@ pub fn render_centered(
     let footer_h = 30.0;
     let grid_r = RectF::new(0.0, y, dip_w, (dip_h - footer_h - y).max(60.0));
     let cols = 2usize;
-    let gap = 12.0;
+    let gap = 14.0;
     let col_w = (dip_w - pad * 2.0 - gap) * 0.5;
-    let card_h = 128.0;
+    let card_h = 136.0;
     let rows = (st.cards.len() + cols - 1) / cols;
     let total_h = rows as f32 * (card_h + gap) + 12.0;
     st.list_max_scroll = (total_h - grid_r.h).max(0.0);

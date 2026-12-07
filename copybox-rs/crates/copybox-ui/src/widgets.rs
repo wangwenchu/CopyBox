@@ -118,9 +118,9 @@ pub fn draw_window_chrome(
         c.fill_rect(bounds, th.spec.canvas.with_alpha(ov_a));
         c.pop_clip();
     } else if radius > 0.5 {
-        c.fill_rounded(bounds, radius, th.canvas_bg);
+        c.fill_rounded_gradient(bounds, radius, th.canvas_bg, th.header_bg);
     } else {
-        c.fill_rect(bounds, th.canvas_bg);
+        c.fill_rounded_gradient(bounds, 0.0, th.canvas_bg, th.header_bg);
     }
 
     if radius <= 0.5 {
@@ -230,17 +230,21 @@ pub fn draw_pill_btn(
     hovered: bool,
     action: UiAction,
 ) {
-    let (bg, border, fg) = if primary_accent {
-        (
-            if hovered {
-                th.accent_end
-            } else {
-                th.accent
-            },
-            th.accent,
+    if primary_accent {
+        c.fill_rounded_gradient(rect, 6.0, th.accent_start, th.accent_end);
+        c.stroke_rounded(rect.inset(0.5), 6.0, 1.0, th.accent);
+        c.draw_text(
+            label,
+            RectF::new(rect.x + 6.0, rect.y, (rect.w - 12.0).max(4.0), rect.h),
+            FontRole::Ui115Med,
             th.on_accent,
-        )
-    } else if danger {
+            TextAlign::Center,
+            true,
+        );
+        st.push_hit(rect, action, true);
+        return;
+    }
+    let (bg, border, fg) = if danger {
         (
             if hovered {
                 th.danger.with_alpha_override(42)
@@ -298,8 +302,8 @@ pub fn draw_segmented(
         );
         let hov = hover_pt.map(|(x, y)| cr.contains(x, y)).unwrap_or(false);
         if *active {
-            c.fill_rounded(cr, 5.0, th.card_bg);
-            c.stroke_rounded(cr.inset(0.5), 5.0, 1.0, th.border);
+            c.fill_rounded_gradient(cr, 5.0, th.accent_start, th.accent_end);
+            c.stroke_rounded(cr.inset(0.5), 5.0, 1.0, th.accent_end);
         } else if hov {
             c.fill_rounded(cr, 5.0, th.card_hover);
         }
@@ -311,7 +315,9 @@ pub fn draw_segmented(
             } else {
                 FontRole::Ui115
             },
-            if *active || hov {
+            if *active {
+                th.on_accent
+            } else if hov {
                 th.text_primary
             } else {
                 th.text_secondary
@@ -414,7 +420,12 @@ pub fn draw_slider_row(
     let bar = RectF::new(track_hit.x, ty - 2.0, track_hit.w, 4.0);
     c.fill_rounded(bar, 2.0, th.border);
     let fill_w = (bar.w * r).max(4.0);
-    c.fill_rounded(RectF::new(bar.x, bar.y, fill_w, bar.h), 2.0, th.accent);
+    c.fill_rounded_gradient(
+        RectF::new(bar.x, bar.y, fill_w, bar.h),
+        2.0,
+        th.accent_start,
+        th.accent_end,
+    );
 
     let tx = bar.x + bar.w * r;
     c.fill_circle(tx, ty, 6.0, Rgba::new(255, 255, 255, 255));
@@ -610,8 +621,8 @@ pub fn draw_card(
     let in_queue = st.paste_queue.iter().any(|q| q.id == item.id);
 
     // Top metadata row (20px)
-    let pad_x = 12.0;
-    let top_y = rect.y + 9.0;
+    let pad_x = 14.0;
+    let top_y = rect.y + 11.0;
     let mut chip_x = rect.x + pad_x;
 
     // Multi-select numbered badge or checkbox
@@ -775,9 +786,9 @@ pub fn draw_card(
     // Body region
     let body = RectF::new(
         rect.x + pad_x,
-        rect.y + 34.0,
+        rect.y + 38.0,
         rect.w - pad_x * 2.0,
-        (rect.h - 42.0).max(20.0),
+        (rect.h - 48.0).max(20.0),
     );
 
     if item.is_image() {

@@ -107,7 +107,36 @@ pub fn render_sidebar(
         } else {
             118.0
         };
-        let seg_r = RectF::new(10.0, 7.0, (dip_w - right_tools_w - 14.0).max(142.0), 32.0);
+        let page_title = if st.sidebar_view == SidebarView::Clipboard {
+            tr(&lang, "SidebarClipboard")
+        } else {
+            tr(&lang, "SidebarActions")
+        };
+        let brand_r = RectF::new(10.0, 12.0, 22.0, 22.0);
+        c.fill_rounded_gradient(brand_r, 7.0, th.accent_start, th.accent_end);
+        c.draw_text(
+            "C",
+            brand_r,
+            FontRole::Ui115Med,
+            th.on_accent,
+            TextAlign::Center,
+            true,
+        );
+        c.draw_text(
+            page_title,
+            RectF::new(38.0, 0.0, 42.0, header_h),
+            FontRole::Title13Semi,
+            th.text_primary,
+            TextAlign::Left,
+            true,
+        );
+        let seg_x = 84.0;
+        let seg_r = RectF::new(
+            seg_x,
+            7.0,
+            (dip_w - right_tools_w - seg_x - 14.0).max(112.0),
+            32.0,
+        );
         c.fill_rounded(seg_r, 8.0, th.input_bg);
         c.stroke_rounded(seg_r.inset(0.5), 8.0, 1.0, th.border);
 
@@ -134,18 +163,13 @@ pub fn render_sidebar(
             let active = st.sidebar_view == view;
             let hov = hover_pt.map(|(x, y)| tr_rect.contains(x, y)).unwrap_or(false);
             if active {
-                c.fill_rounded(tr_rect, 6.0, th.card_bg);
-                c.stroke_rounded(
-                    tr_rect.inset(0.5),
-                    6.0,
-                    1.0,
-                    th.accent.with_alpha_override(125),
-                );
+                c.fill_rounded_gradient(tr_rect, 6.0, th.accent_start, th.accent_end);
+                c.stroke_rounded(tr_rect.inset(0.5), 6.0, 1.0, th.accent_end);
             } else if hov {
                 c.fill_rounded(tr_rect, 6.0, th.card_hover);
             }
             let fg = if active {
-                th.accent
+                th.on_accent
             } else if hov {
                 th.text_primary
             } else {
@@ -168,7 +192,7 @@ pub fn render_sidebar(
                 } else {
                     FontRole::Ui115
                 },
-                if active { th.text_primary } else { fg },
+                fg,
                 TextAlign::Left,
                 true,
             );
@@ -326,7 +350,7 @@ fn draw_sidebar_clipboard(
     let mut y = area.y + 10.0;
 
     // Search row + [In-app Multi-Select] + [External Batch Collect]
-    let search_h = 32.0;
+    let search_h = 38.0;
     let btn_w = 28.0;
     let btn_gap = 4.0;
     let tools_w = btn_w * 2.0 + btn_gap;
@@ -445,7 +469,7 @@ fn draw_sidebar_clipboard(
 
     // Virtualized Card List
     let list_r = RectF::new(area.x, y, area.w, (area.y + area.h - y).max(40.0));
-    let gap = 11.0;
+    let gap = 14.0;
     let total_h: f32 = st
         .cards
         .iter()
