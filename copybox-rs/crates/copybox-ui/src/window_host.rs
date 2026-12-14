@@ -821,6 +821,10 @@ impl WindowHost {
         }
         self.state.memory_text = get_formatted_memory_usage();
 
+        // Every open/wake starts at the newest clipboard entries.
+        self.state.list_scroll_y = 0.0;
+        self.state.selected_index = 0;
+
         if open_settings {
             if self.is_sidebar() {
                 self.state.sidebar_view = SidebarView::Settings;
@@ -1580,6 +1584,10 @@ impl WindowHost {
             UiAction::SwitchTab(view) => {
                 self.state.sidebar_view = view;
                 self.state.focused = FocusedField::None;
+                if view == SidebarView::Clipboard {
+                    self.state.list_scroll_y = 0.0;
+                    self.state.selected_index = 0;
+                }
                 self.sync_hw_timer();
             }
             UiAction::SelectSettingsCategory(idx) => {
@@ -1604,8 +1612,12 @@ impl WindowHost {
             UiAction::CloseSettings => {
                 if self.is_sidebar() {
                     self.state.sidebar_view = SidebarView::Clipboard;
+                    self.state.list_scroll_y = 0.0;
+                    self.state.selected_index = 0;
                 } else if self.state.overlay == ActiveOverlay::CenteredSettings {
                     self.state.overlay = ActiveOverlay::None;
+                    self.state.list_scroll_y = 0.0;
+                    self.state.selected_index = 0;
                 }
                 self.state.focused = FocusedField::None;
             }
@@ -1670,6 +1682,10 @@ impl WindowHost {
                 self.state.search_input.clear();
                 self.state.list_scroll_y = 0.0;
                 self.state.refresh_cards();
+            }
+            UiAction::ScrollListToTop => {
+                self.state.list_scroll_y = 0.0;
+                self.state.selected_index = 0;
             }
             UiAction::SelectCategory(cat) => {
                 self.state.active_category = cat;
@@ -3221,6 +3237,8 @@ unsafe extern "system" fn main_wnd_proc(
                         } else if let Some(it) = h.state.cards.get(h.state.selected_index).cloned() {
                             h.copy_item(&it, false);
                         }
+                    } else if vk == VK_HOME.0 {
+                        h.dispatch_action(UiAction::ScrollListToTop, 0.0);
                     } else if vk == VK_DOWN.0 {
                         h.state.selected_index = (h.state.selected_index + cols).min(n - 1);
                         let est_y = (h.state.selected_index / cols) as f32 * 96.0;

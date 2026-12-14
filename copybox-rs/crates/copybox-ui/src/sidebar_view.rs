@@ -675,14 +675,38 @@ fn draw_sidebar_clipboard(
         TextAlign::Left,
         true,
     );
+    let top_r = RectF::new(
+        area.x + area.w * 0.55,
+        y - 2.0,
+        area.w * 0.45 - pad,
+        20.0,
+    );
+    let scrolled = st.list_scroll_y > 0.5;
+    let top_hov = hover_pt
+        .map(|(hx, hy)| top_r.contains(hx, hy))
+        .unwrap_or(false);
+    let top_label = if scrolled {
+        tr(&lang, "BackToTop")
+    } else {
+        tr(&lang, "ClipboardSortTime")
+    };
     c.draw_text(
-        tr(&lang, "ClipboardSortTime"),
-        RectF::new(area.x + area.w * 0.55, y, area.w * 0.45 - pad, 16.0),
+        top_label,
+        top_r,
         FontRole::Ui105,
-        th.text_tertiary,
+        if scrolled && top_hov {
+            th.accent
+        } else if scrolled {
+            th.text_secondary
+        } else {
+            th.text_tertiary
+        },
         TextAlign::Right,
         true,
     );
+    if scrolled {
+        st.push_hit(top_r, UiAction::ScrollListToTop, true);
+    }
     y += 28.0;
 
     // External Batch Copy active status banner

@@ -66,6 +66,7 @@ pub enum UiAction {
     FocusField(FocusedField),
     FocusFieldAt(FocusedField),
     ClearSearch,
+    ScrollListToTop,
     SelectCategory(String),
     DeleteCustomTag(String),
     OpenAddTagOverlay,

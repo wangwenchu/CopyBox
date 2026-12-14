@@ -141,6 +141,20 @@ mod tests {
         st.search_input.clear();
         st.refresh_cards();
 
+        // Scrolled state must expose the manual "Back to top" action.
+        st.list_scroll_y = 120.0;
+        gfx.render_offscreen_png(360, 720, 1.5, &out_dir.join("sidebar_scrolled.png"), |c| {
+            render_sidebar(c, &mut st, 360.0, 720.0, None);
+        })
+        .unwrap();
+        let hit_top = st.hit_test(320.0, 210.0).map(|(_, z)| z.action.clone());
+        assert_eq!(
+            hit_top,
+            Some(crate::state::UiAction::ScrollListToTop),
+            "scrolled clipboard must expose a clickable back-to-top action"
+        );
+        st.list_scroll_y = 0.0;
+
         // 2. Sidebar Light
         st.settings_mgr.settings.theme_mode = "Light".to_string();
         gfx.render_offscreen_png(360, 720, 1.5, &out_dir.join("sidebar_light.png"), |c| {
