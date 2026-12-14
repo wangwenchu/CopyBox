@@ -88,7 +88,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use crate::centered_view::render_centered;
 use crate::context_menu::{
     confirm_dialog, pick_folder, pick_open_file, pick_save_file, show_card_context_menu,
-    show_tag_assign_menu, show_tag_delete_menu, CardMenuChoice,
+    show_clipboard_more_menu, show_tag_assign_menu, show_tag_delete_menu, CardMenuChoice,
+    ClipboardMoreChoice,
 };
 use crate::gfx::{FontRole, GfxContext, LayeredSurface, RectF, ThumbCache};
 use crate::pin_window::spawn_pin_image_window;
@@ -2352,6 +2353,46 @@ impl WindowHost {
                 if ok {
                     let _ = self.state.db.clear_all();
                     self.state.reload_all();
+                }
+            }
+            UiAction::ClearAllRecordsConfirm => {
+                self.in_modal_dialog = true;
+                let ok = confirm_dialog(
+                    self.hwnd,
+                    tr(&lang, "ConfirmClearTitle"),
+                    tr(&lang, "ConfirmClearAllMsg"),
+                );
+                self.in_modal_dialog = false;
+                if ok {
+                    let _ = self.state.db.clear_everything();
+                    self.state.clear_multi_select();
+                    self.state.paste_queue.clear();
+                    self.state.list_scroll_y = 0.0;
+                    self.state.selected_index = 0;
+                    self.state.reload_all();
+                    self.state.set_toast(tr(&lang, "ToastClipboardCleared").to_string());
+                }
+            }
+            UiAction::OpenClipboardMoreMenu => {
+                let multi = self.state.multi_select_mode || !self.state.selected_card_ids.is_empty();
+                let batch = self.state.external_batch_active;
+                self.in_modal_dialog = true;
+                let choice = show_clipboard_more_menu(self.hwnd, &lang, multi, batch);
+                self.in_modal_dialog = false;
+                match choice {
+                    Some(ClipboardMoreChoice::ClearAll) => {
+                        self.dispatch_action(UiAction::ClearAllRecordsConfirm, click_x)
+                    }
+                    Some(ClipboardMoreChoice::OpenSettings) => {
+                        self.dispatch_action(UiAction::OpenSettings, click_x)
+                    }
+                    Some(ClipboardMoreChoice::ToggleMultiSelect) => {
+                        self.dispatch_action(UiAction::ToggleMultiSelectMode, click_x)
+                    }
+                    Some(ClipboardMoreChoice::ToggleExternalBatch) => {
+                        self.dispatch_action(UiAction::ToggleExternalBatch, click_x)
+                    }
+                    None => {}
                 }
             }
             UiAction::ExitApp => {

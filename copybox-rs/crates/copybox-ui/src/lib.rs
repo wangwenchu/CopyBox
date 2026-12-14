@@ -135,6 +135,12 @@ mod tests {
             )),
             "full-width search box must be clickable"
         );
+        let hit_more = st.hit_test(330.0, 26.0).map(|(_, z)| z.action.clone());
+        assert_eq!(
+            hit_more,
+            Some(crate::state::UiAction::OpenClipboardMoreMenu),
+            "titlebar More button must open the clipboard menu"
+        );
         st.search_input.set_text("github");
         st.refresh_cards();
         assert_eq!(st.cards.len(), 1, "search text must filter cards");

@@ -204,6 +204,10 @@ mod tests {
             let _ = fs::remove_dir_all(&compat_dir);
         }
 
+        // Clear-all must remove protected pinned/tagged items too.
+        db.clear_everything().unwrap();
+        assert!(db.get_recent_items("", "all", 100).unwrap().is_empty());
+
         let _ = fs::remove_dir_all(&dir);
         let _ = fs::remove_dir_all(&dir2);
     }

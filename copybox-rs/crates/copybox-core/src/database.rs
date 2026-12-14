@@ -255,6 +255,14 @@ impl DatabaseService {
         Ok(())
     }
 
+    /// Deletes every record, including pinned and tagged/favorited items.
+    pub fn clear_everything(&self) -> rusqlite::Result<()> {
+        let guard = self.inner.lock().unwrap();
+        guard.conn.execute("DELETE FROM ClipboardItems", [])?;
+        cleanup_orphan_images(&guard.conn, &guard.storage_dir);
+        Ok(())
+    }
+
     pub fn prune_old_items_and_orphan_images(&self, max_non_protected: i32) -> rusqlite::Result<usize> {
         let guard = self.inner.lock().unwrap();
         let mut deleted = 0usize;

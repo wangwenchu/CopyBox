@@ -35,6 +35,19 @@ pub enum CardMenuChoice {
     Delete,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ClipboardMoreChoice {
+    ClearAll,
+    OpenSettings,
+    ToggleMultiSelect,
+    ToggleExternalBatch,
+}
+
+const CMD_MORE_CLEAR_ALL: u32 = 3001;
+const CMD_MORE_SETTINGS: u32 = 3002;
+const CMD_MORE_MULTI_SELECT: u32 = 3003;
+const CMD_MORE_EXTERNAL_BATCH: u32 = 3004;
+
 const CMD_COPY: u32 = 1001;
 const CMD_PASTE_PLAIN: u32 = 1002;
 const CMD_OPEN_URL: u32 = 1003;
@@ -51,6 +64,58 @@ const CMD_TAG_BASE: u32 = 2000;
 
 fn to_wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(Some(0)).collect()
+}
+
+pub fn show_clipboard_more_menu(
+    hwnd: HWND,
+    lang: &str,
+    multi_active: bool,
+    batch_active: bool,
+) -> Option<ClipboardMoreChoice> {
+    unsafe {
+        let hmenu = CreatePopupMenu().ok()?;
+        let add = |id: u32, text: String| {
+            let w = to_wide(&text);
+            let _ = AppendMenuW(hmenu, MF_STRING, id as usize, PCWSTR(w.as_ptr()));
+        };
+        add(
+            CMD_MORE_CLEAR_ALL,
+            tr(lang, "MenuClearAll").to_string(),
+        );
+        let _ = AppendMenuW(hmenu, MF_SEPARATOR, 0, PCWSTR::null());
+        add(
+            CMD_MORE_MULTI_SELECT,
+            format!("{} {}", if multi_active { "✓" } else { " " }, tr(lang, "TipMultiSelect")),
+        );
+        add(
+            CMD_MORE_EXTERNAL_BATCH,
+            format!("{} {}", if batch_active { "✓" } else { " " }, tr(lang, "TipExternalBatch")),
+        );
+        let _ = AppendMenuW(hmenu, MF_SEPARATOR, 0, PCWSTR::null());
+        add(CMD_MORE_SETTINGS, tr(lang, "SettingsTitle").to_string());
+
+        let mut pt = POINT::default();
+        let _ = GetCursorPos(&mut pt);
+        let _ = SetForegroundWindow(hwnd);
+        let cmd = TrackPopupMenuEx(
+            hmenu,
+            (TPM_LEFTALIGN | TPM_TOPALIGN | TPM_RETURNCMD).0,
+            pt.x,
+            pt.y,
+            hwnd,
+            None,
+        )
+        .0 as u32;
+        let _ = DestroyMenu(hmenu);
+
+        match cmd {
+            CMD_MORE_CLEAR_ALL => Some(ClipboardMoreChoice::ClearAll),
+            CMD_MORE_SETTINGS => Some(ClipboardMoreChoice::OpenSettings),
+            CMD_MORE_MULTI_SELECT => Some(ClipboardMoreChoice::ToggleMultiSelect),
+            CMD_MORE_EXTERNAL_BATCH => Some(ClipboardMoreChoice::ToggleExternalBatch),
+            _ => None,
+        }
+    }
 }
 
 pub fn show_card_context_menu(

@@ -208,7 +208,7 @@ pub fn render_sidebar(
                 false,
                 false,
                 hover_pt.map(|(x, y)| more_r.contains(x, y)).unwrap_or(false),
-                UiAction::OpenSettings,
+                UiAction::OpenClipboardMoreMenu,
             );
         } else {
             let settings_r = RectF::new(last_r.x - gap - bs, btn_y, bs, bs);
