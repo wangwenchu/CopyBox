@@ -8,7 +8,7 @@ use crate::state::{ActiveOverlay, AppState, FocusedField, UiAction};
 use crate::widgets::{
     draw_card, draw_external_batch_bar, draw_icon_btn, draw_multi_select_bar, draw_pill_btn,
     draw_scrollbar, draw_text_input, draw_toast, draw_window_chrome, multi_select_bar_height,
-    RgbaAlphaExt, ThemeRuntime,
+    ThemeRuntime,
 };
 
 pub fn render_centered(
@@ -41,49 +41,63 @@ pub fn render_centered(
     let drag_r = RectF::new(0.0, 0.0, dip_w - 210.0, header_h);
     st.push_hit(drag_r, UiAction::DragWindowHeader, false);
 
-    // Unified Concept-A layered glass clipboard logo mark + title
+    // Scheme-B stacked copy cards brand mark + title
     let lx = 16.0;
     let ly = 13.0;
     let ls = 26.0;
-    c.fill_rounded_gradient(RectF::new(lx, ly, ls, ls), 5.5, th.accent_start, th.accent_end);
+    let logo_r = RectF::new(lx, ly, ls, ls);
+    c.fill_rounded_gradient(
+        logo_r,
+        5.6,
+        Rgba::new(0x0B, 0x12, 0x20, 255),
+        Rgba::new(0x1E, 0x3A, 0x8A, 255),
+    );
+    if c.push_rounded_clip(logo_r, 5.6) {
+        // Soft cyan top-left glow + indigo bottom-right glow
+        c.fill_circle(lx + 4.5, ly + 4.0, 9.5, Rgba::new(0x22, 0xD3, 0xEE, 44));
+        c.fill_circle(lx + 22.5, ly + 23.0, 10.0, Rgba::new(0x63, 0x66, 0xF1, 72));
+        c.pop_rounded_clip();
+    }
     c.stroke_rounded(
         RectF::new(lx + 0.5, ly + 0.5, ls - 1.0, ls - 1.0),
-        5.0,
-        0.9,
-        th.accent_end.with_alpha_override(145),
+        5.1,
+        0.8,
+        Rgba::new(255, 255, 255, 38),
     );
-    // Frosted back card peeking to the left
+    // Stacked frosted cards peeking out on the left
     c.fill_rounded(
-        RectF::new(lx + 4.5, ly + 7.8, 10.6, 13.2),
-        2.6,
-        Rgba::new(255, 255, 255, 115),
+        RectF::new(lx + 3.4, ly + 8.2, 9.2, 11.2),
+        2.0,
+        Rgba::new(255, 255, 255, 30),
     );
-    // Crisp pure-white front clipboard card + top pill clip + 2 minimal lines
     c.fill_rounded(
-        RectF::new(lx + 8.3, ly + 6.2, 12.5, 14.8),
+        RectF::new(lx + 5.6, ly + 6.8, 9.4, 12.4),
+        2.2,
+        Rgba::new(255, 255, 255, 70),
+    );
+    // Front pure-white card
+    c.fill_rounded(
+        RectF::new(lx + 8.8, ly + 5.8, 12.4, 14.6),
         2.8,
-        Rgba::new(255, 255, 255, 250),
+        Rgba::new(255, 255, 255, 252),
+    );
+    // Accent capsule on top of the front card
+    c.fill_rounded_gradient(
+        RectF::new(lx + 11.6, ly + 8.0, 6.8, 2.7),
+        1.35,
+        Rgba::new(0x38, 0xBD, 0xF8, 255),
+        Rgba::new(0x25, 0x63, 0xEB, 255),
+    );
+    // Two subtle text bars
+    c.fill_rounded(
+        RectF::new(lx + 11.6, ly + 13.2, 5.6, 1.0),
+        0.5,
+        Rgba::new(0xCB, 0xD5, 0xE1, 255),
     );
     c.fill_rounded(
-        RectF::new(lx + 11.2, ly + 4.4, 6.8, 3.1),
-        1.5,
-        th.accent_end,
-    );
-    c.draw_line(
-        lx + 11.2,
-        ly + 12.2,
-        lx + 17.9,
-        ly + 12.2,
-        1.3,
-        th.text_tertiary.with_alpha_override(175),
-    );
-    c.draw_line(
-        lx + 11.2,
-        ly + 15.9,
-        lx + 16.1,
-        ly + 15.9,
-        1.3,
-        th.text_tertiary.with_alpha_override(150),
+        RectF::new(lx + 11.6, ly + 15.8, 4.2, 0.9),
+        0.45,
+        Rgba::new(0xE2, 0xE8, 0xF0, 255),
     );
     c.draw_text(
         tr(&lang, "CenteredBrandTitle"),
