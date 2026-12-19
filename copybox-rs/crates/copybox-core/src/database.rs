@@ -88,8 +88,11 @@ impl DatabaseService {
 
         if has_search {
             let idx = bind_vals.len() + 1;
+            // Only search clipboard content (plus OCR text for images).
+            // Image Content is a storage path like `images\<hash>.png`, and SourceApp
+            // contains window titles (e.g. "Microsoft Edge"), which caused false matches.
             conditions.push(format!(
-                "(Content LIKE ?{idx} OR SourceApp LIKE ?{idx} OR CustomTag LIKE ?{idx} OR OcrText LIKE ?{idx} OR (LOWER(ItemType) <> 'image' AND Summary LIKE ?{idx}))"
+                "((LOWER(ItemType) <> 'image' AND Content LIKE ?{idx}) OR (LOWER(ItemType) = 'image' AND OcrText <> '' AND OcrText LIKE ?{idx}))"
             ));
             bind_vals.push(format!("%{trimmed_search}%"));
         }

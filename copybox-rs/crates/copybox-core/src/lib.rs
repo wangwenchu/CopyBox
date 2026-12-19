@@ -343,7 +343,7 @@ mod tests {
 
         let mut image = ClipboardItem {
             item_type: "Image".to_string(),
-            content: "images\\summary-only.png".to_string(),
+            content: "images\\ge-summary-only.png".to_string(),
             summary: "[截图/图片] 1920 × 1080 px".to_string(),
             sha256: lan_crypto::sha256_hex(b"image-summary-only"),
             ..Default::default()
@@ -360,10 +360,33 @@ mod tests {
         };
         db.insert_item(&mut ocr_image).unwrap();
 
+        let mut edge_text = ClipboardItem {
+            item_type: "Text".to_string(),
+            content: "AFFiNE".to_string(),
+            summary: "AFFiNE".to_string(),
+            source_app: "AFFiNE 页面 - Microsoft Edge".to_string(),
+            custom_tag: "general".to_string(),
+            sha256: lan_crypto::sha256_hex(b"edge-text-no-content-hit"),
+            ..Default::default()
+        };
+        db.insert_item(&mut edge_text).unwrap();
+
         let found = db.get_recent_items("片", "all", 100).unwrap();
         assert!(found.iter().any(|x| x.sha256 == text.sha256));
         assert!(found.iter().any(|x| x.sha256 == ocr_image.sha256));
         assert!(!found.iter().any(|x| x.sha256 == image.sha256));
+
+        // Query present only in image path, source app, tag, or summary prefix must not match.
+        let ge = db.get_recent_items("ge", "all", 100).unwrap();
+        assert!(
+            !ge.iter().any(|x| x.sha256 == image.sha256),
+            "image storage path must not match search keywords"
+        );
+        assert!(
+            !ge.iter().any(|x| x.sha256 == edge_text.sha256),
+            "source app title and custom tag must not match search keywords"
+        );
+        assert!(ge.is_empty(), "no clipboard content actually contains 'ge'");
 
         let _ = fs::remove_dir_all(&dir);
     }
