@@ -454,6 +454,8 @@ impl AppState {
         self.overlay = ActiveOverlay::None;
         self.list_scroll_y = 0.0;
         self.selected_index = 0;
+        self.search_input.clear();
+        self.refresh_cards();
     }
 
     /// Resolves currently multi-selected items in exact user selection order.

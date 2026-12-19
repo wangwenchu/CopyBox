@@ -3309,7 +3309,7 @@ unsafe extern "system" fn main_wnd_proc(
                     return LRESULT(0);
                 }
 
-                if (ctrl && vk == VK_F.0) || (ctrl && vk == VK_K.0) {
+                if !h.is_sidebar() && ((ctrl && vk == VK_F.0) || (ctrl && vk == VK_K.0)) {
                     h.state.focused = FocusedField::Search;
                     h.invalidate();
                     return LRESULT(0);

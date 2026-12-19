@@ -127,14 +127,6 @@ mod tests {
             render_sidebar(c, &mut st, 360.0, 720.0, Some((180.0, 175.0)));
         })
         .unwrap();
-        let hit_search = st.hit_test(180.0, 68.0).map(|(_, z)| z.action.clone());
-        assert_eq!(
-            hit_search,
-            Some(crate::state::UiAction::FocusFieldAt(
-                crate::state::FocusedField::Search
-            )),
-            "full-width search box must be clickable"
-        );
         let hit_pin = st.hit_test(330.0, 26.0).map(|(_, z)| z.action.clone());
         assert_eq!(
             hit_pin,
@@ -153,7 +145,7 @@ mod tests {
             Some(crate::state::UiAction::DragWindowHeader),
             "blank header area must be draggable"
         );
-        let hit_multi = st.hit_test(334.0, 105.0).map(|(_, z)| z.action.clone());
+        let hit_multi = st.hit_test(334.0, 65.0).map(|(_, z)| z.action.clone());
         assert_eq!(
             hit_multi,
             Some(crate::state::UiAction::ToggleMultiSelectMode),
@@ -180,7 +172,7 @@ mod tests {
             render_sidebar(c, &mut st, 360.0, 720.0, None);
         })
         .unwrap();
-        let hit_top = st.hit_test(320.0, 130.0).map(|(_, z)| z.action.clone());
+        let hit_top = st.hit_test(320.0, 90.0).map(|(_, z)| z.action.clone());
         assert_eq!(
             hit_top,
             Some(crate::state::UiAction::ScrollListToTop),
@@ -257,11 +249,11 @@ mod tests {
             Some(crate::state::UiAction::SwitchTab(SidebarView::Clipboard)),
             "Top clipboard tab must stay clickable even after scrolling settings!"
         );
-        let hit_settings_tab = st.hit_test(160.0, 22.0).map(|(_, z)| z.action.clone());
+        let hit_footer_settings = st.hit_test(335.0, 705.0).map(|(_, z)| z.action.clone());
         assert_eq!(
-            hit_settings_tab,
-            Some(crate::state::UiAction::SwitchTab(SidebarView::Settings)),
-            "Top settings tab must be clickable!"
+            hit_footer_settings,
+            Some(crate::state::UiAction::OpenSettings),
+            "Settings entry must be available in the bottom footer"
         );
         st.settings_scroll_y = 0.0;
         gfx.render_offscreen_png(360, 720, 1.5, &out_dir.join("sidebar_settings.png"), |c| {

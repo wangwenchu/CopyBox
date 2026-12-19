@@ -67,12 +67,11 @@ pub fn render_sidebar(
     let nav_x = 10.0;
     let nav_y = 6.0;
     let nav_h = header_h - 12.0;
-    let nav_w = 62.0;
+    let nav_w = 68.0;
     let nav_gap = 2.0;
     let tabs = [
         (SidebarView::Clipboard, tr(&lang, "SidebarClipboard")),
         (SidebarView::Actions, tr(&lang, "SidebarActions")),
-        (SidebarView::Settings, tr(&lang, "SettingsTitle")),
     ];
     for (i, (view, label)) in tabs.into_iter().enumerate() {
         let r = RectF::new(nav_x + i as f32 * (nav_w + nav_gap), nav_y, nav_w, nav_h);
@@ -101,17 +100,7 @@ pub fn render_sidebar(
     }
 
     if st.sidebar_view == SidebarView::Settings {
-        // Version + window utilities stay on the right of the settings nav.
-        let ver_badge = format!("v{}", copybox_core::APP_VERSION);
-        c.draw_text(
-            &ver_badge,
-            RectF::new(222.0, 0.0, 38.0, header_h),
-            FontRole::Mono10,
-            th.text_secondary,
-            TextAlign::Right,
-            true,
-        );
-
+        // Window utilities stay on the right of the settings nav.
         let util_s = 22.0;
         let util_y = 10.0;
         let util_gap = 6.0;
@@ -160,30 +149,6 @@ pub fn render_sidebar(
         let last_r = RectF::new(pin_r.x - gap - bs, btn_y, bs, bs);
         if st.sidebar_view == SidebarView::Clipboard {
             let more_r = last_r;
-            let add_r = RectF::new(more_r.x - gap - bs, btn_y, bs, bs);
-            let search_r = RectF::new(add_r.x - gap - bs, btn_y, bs, bs);
-            draw_icon_btn(
-                c,
-                st,
-                &th,
-                search_r,
-                IconKind::Search,
-                false,
-                false,
-                hover_pt.map(|(x, y)| search_r.contains(x, y)).unwrap_or(false),
-                UiAction::FocusField(FocusedField::Search),
-            );
-            draw_icon_btn(
-                c,
-                st,
-                &th,
-                add_r,
-                IconKind::Plus,
-                false,
-                false,
-                hover_pt.map(|(x, y)| add_r.contains(x, y)).unwrap_or(false),
-                UiAction::ToggleExternalBatch,
-            );
             draw_icon_btn(
                 c,
                 st,
@@ -194,30 +159,6 @@ pub fn render_sidebar(
                 false,
                 hover_pt.map(|(x, y)| more_r.contains(x, y)).unwrap_or(false),
                 UiAction::OpenClipboardMoreMenu,
-            );
-        } else {
-            let settings_r = RectF::new(last_r.x - gap - bs, btn_y, bs, bs);
-            draw_icon_btn(
-                c,
-                st,
-                &th,
-                settings_r,
-                IconKind::Settings,
-                false,
-                false,
-                hover_pt.map(|(x, y)| settings_r.contains(x, y)).unwrap_or(false),
-                UiAction::OpenSettings,
-            );
-            draw_icon_btn(
-                c,
-                st,
-                &th,
-                last_r,
-                IconKind::Plus,
-                false,
-                false,
-                hover_pt.map(|(x, y)| last_r.contains(x, y)).unwrap_or(false),
-                UiAction::OpenAddActionOverlay,
             );
         }
         draw_icon_btn(
@@ -244,7 +185,7 @@ pub fn render_sidebar(
         SidebarView::Settings => draw_settings_content(c, st, &th, content_r, hover_pt),
     }
 
-    // Prototype status line: record count · memory on the left, hotkey hint on the right.
+    // Footer: status on the left, version + settings entry on the right.
     c.fill_rect(footer_r, th.header_bg);
     c.draw_line(0.0, footer_r.y + 0.5, dip_w, footer_r.y + 0.5, 1.0, th.border);
     let status = format!("{} 条 · {}", st.cards.len(), st.memory_text);
@@ -264,18 +205,39 @@ pub fn render_sidebar(
     );
     st.push_hit(status_r, UiAction::TrimMemoryNow, true);
 
-    let hint = if lang == "en-US" { "Alt+V to open" } else { "Alt+V 唤出" };
-    let hint_w = c.gfx.measure_text_width(hint, FontRole::Ui105) + 8.0;
-    let hint_r = RectF::new(dip_w - 14.0 - hint_w, footer_r.y, hint_w, footer_h);
+    let settings_s = 22.0;
+    let settings_r = RectF::new(
+        dip_w - 14.0 - settings_s,
+        footer_r.y + 4.0,
+        settings_s,
+        footer_h - 8.0,
+    );
+    let settings_hov = hover_pt
+        .map(|(x, y)| settings_r.contains(x, y))
+        .unwrap_or(false);
+    draw_icon_btn(
+        c,
+        st,
+        &th,
+        settings_r,
+        IconKind::Settings,
+        st.sidebar_view == SidebarView::Settings,
+        false,
+        settings_hov,
+        UiAction::OpenSettings,
+    );
+
+    let ver_badge = format!("v{}", copybox_core::APP_VERSION);
+    let ver_w = c.gfx.measure_text_width(&ver_badge, FontRole::Mono10) + 6.0;
+    let ver_r = RectF::new(settings_r.x - 6.0 - ver_w, footer_r.y, ver_w, footer_h);
     c.draw_text(
-        hint,
-        hint_r,
-        FontRole::Ui105,
+        &ver_badge,
+        ver_r,
+        FontRole::Mono10,
         th.text_tertiary,
         TextAlign::Right,
         true,
     );
-
 
     // Modals / Overlays
     draw_active_overlay(c, st, &th, bounds, hover_pt);
@@ -616,38 +578,7 @@ fn draw_sidebar_clipboard(
 ) {
     let lang = st.lang().to_string();
     let pad = 14.0;
-    let mut y = area.y + 8.0;
-
-    // Slim full-width search capsule.
-    let search_h = 34.0;
-    let search_r = RectF::new(area.x + pad, y, (area.w - pad * 2.0).max(110.0), search_h);
-    let search_state = st.search_input.clone();
-    draw_text_input(
-        c,
-        st,
-        th,
-        search_r,
-        FocusedField::Search,
-        &search_state,
-        tr(&lang, "SidebarSearchPlaceholderFull"),
-        Some(IconKind::Search),
-        false,
-    );
-    if search_state.text.is_empty() {
-        c.draw_text(
-            "Ctrl+K",
-            RectF::new(search_r.x + search_r.w - 52.0, search_r.y, 42.0, search_h),
-            FontRole::Ui10,
-            th.text_tertiary,
-            TextAlign::Right,
-            true,
-        );
-    } else {
-        let clr_r = RectF::new(search_r.x + search_r.w - 26.0, search_r.y + 6.0, 16.0, 20.0);
-        let h = hover_pt.map(|(x, y)| clr_r.contains(x, y)).unwrap_or(false);
-        draw_icon_btn(c, st, th, clr_r, IconKind::Close, false, false, h, UiAction::ClearSearch);
-    }
-    y += search_h + 8.0;
+    let mut y = area.y + 10.0;
 
     // Fixed prototype filters: 全部 / 文本 / 图片 / 代码 / 收藏.
     y += draw_sidebar_filter_pills(c, st, th, area, y, hover_pt) + 8.0;
