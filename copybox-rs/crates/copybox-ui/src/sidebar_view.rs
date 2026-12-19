@@ -383,20 +383,39 @@ fn draw_sidebar_filter_pills(
     h
 }
 
+fn compact_line(text: &str) -> String {
+    text.replace(['\r', '\n', '\t'], " ")
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn ellipsize(c: &Canvas<'_>, text: &str, max_w: f32, role: FontRole) -> String {
+    let flat = compact_line(text);
+    if c.gfx.measure_text_width(&flat, role) <= max_w {
+        return flat;
+    }
+    let mut out = String::new();
+    for ch in flat.chars() {
+        let next = format!("{out}{ch}…");
+        if c.gfx.measure_text_width(&next, role) > max_w {
+            break;
+        }
+        out.push(ch);
+    }
+    out.push('…');
+    out
+}
+
 fn sidebar_clip_card_height(item: &ClipboardItem) -> f32 {
     if item.is_image() {
-        150.0
+        88.0
     } else if copybox_core::card_meta::parse_color_swatch(&item.content).is_some() {
-        104.0
+        72.0
     } else if item.is_code() {
-        138.0
+        76.0
     } else {
-        let lines = item.content.lines().count();
-        if lines >= 3 || item.content.chars().count() > 86 {
-            128.0
-        } else {
-            112.0
-        }
+        72.0
     }
 }
 
@@ -427,12 +446,12 @@ fn draw_sidebar_clip_card(
     } else {
         th.border
     };
-    c.fill_rounded(rect, 14.0, if is_hovered { th.card_hover } else { th.card_bg });
-    c.stroke_rounded(rect.inset(0.5), 14.0, 1.0, border);
+    c.fill_rounded(rect, 10.0, if is_hovered { th.card_hover } else { th.card_bg });
+    c.stroke_rounded(rect.inset(0.5), 10.0, 1.0, border);
     st.push_card_hit(rect, idx);
 
-    let pad = 13.0;
-    let top_y = rect.y + 12.0;
+    let pad = 12.0;
+    let top_y = rect.y + 7.0;
     let rel = format_relative_time(&lang, &item);
     let meta = if item.source_app.is_empty() {
         rel
@@ -444,15 +463,15 @@ fn draw_sidebar_clip_card(
         draw_icon(
             c,
             IconKind::Pin,
-            RectF::new(meta_x, top_y + 1.0, 13.0, 13.0),
+            RectF::new(meta_x, top_y + 1.0, 11.0, 11.0),
             th.accent,
         );
-        meta_x += 18.0;
+        meta_x += 15.0;
     }
     c.draw_text(
         &meta,
-        RectF::new(meta_x, top_y, rect.w * 0.62 - (meta_x - rect.x - pad), 16.0),
-        FontRole::Ui105,
+        RectF::new(meta_x, top_y, rect.w * 0.60 - (meta_x - rect.x - pad), 14.0),
+        FontRole::Ui10,
         th.text_tertiary,
         TextAlign::Left,
         true,
@@ -471,8 +490,8 @@ fn draw_sidebar_clip_card(
     } else {
         ("文本".to_string(), th.accent_end)
     };
-    let tag_w = (c.gfx.measure_text_width(&tag, FontRole::Ui10) + 16.0).min(88.0);
-    let tag_r = RectF::new(rect.x + rect.w - pad - tag_w, top_y - 1.0, tag_w, 18.0);
+    let tag_w = (c.gfx.measure_text_width(&tag, FontRole::Ui10) + 12.0).min(76.0);
+    let tag_r = RectF::new(rect.x + rect.w - pad - tag_w, top_y - 1.0, tag_w, 16.0);
     c.fill_rounded(tag_r, 9.0, tag_col.with_alpha_override(34));
     c.draw_text(
         &tag,
@@ -496,52 +515,60 @@ fn draw_sidebar_clip_card(
         item.content.clone()
     };
 
-    let body_y = rect.y + 38.0;
-    let body_bottom = rect.y + rect.h - 42.0;
-    let body_h = (body_bottom - body_y).max(24.0);
+    let body_y = rect.y + 26.0;
+    let body_h = (rect.y + rect.h - 30.0 - body_y).max(18.0);
     let body = RectF::new(rect.x + pad, body_y, rect.w - pad * 2.0, body_h);
 
     if item.is_image() {
-        c.fill_rounded(body, 10.0, th.input_bg);
-        let _ = c.draw_image_fit(&item.full_image_path, body.inset(2.0), 420);
-        if item.has_ocr_text() {
-            let ocr = item.ocr_text.replace(['\r', '\n'], " ");
-            c.draw_text(
-                &ocr,
-                RectF::new(body.x, body.y + body.h + 2.0, body.w, 14.0),
-                FontRole::Ui10,
-                th.text_secondary,
-                TextAlign::Left,
-                true,
-            );
-        }
-    } else if let Some(color) = copybox_core::card_meta::parse_color_swatch(&item.content) {
-        let sw = 42.0;
-        let swatch = RectF::new(body.x, body.y + (body.h - sw) * 0.5, sw, sw);
-        c.fill_rounded(swatch, 12.0, color);
-        c.stroke_rounded(swatch.inset(0.5), 12.0, 1.0, th.border);
+        let thumb_w = 40.0;
+        let thumb = RectF::new(body.x, body.y, thumb_w, body.h.min(40.0));
+        c.fill_rounded(thumb, 8.0, th.input_bg);
+        let _ = c.draw_image_fit(&item.full_image_path, thumb.inset(2.0), 420);
+        let note = if item.has_ocr_text() {
+            item.ocr_text.clone()
+        } else {
+            item.summary.clone()
+        };
+        let note_w = body.w - thumb_w - 10.0;
+        let note = ellipsize(c, &note, note_w, FontRole::Ui105);
         c.draw_text(
-            &display,
-            RectF::new(swatch.x + sw + 12.0, body.y, body.w - sw - 12.0, body.h),
+            &note,
+            RectF::new(thumb.x + thumb_w + 10.0, body.y + 2.0, note_w, 18.0),
+            FontRole::Ui105,
+            th.text_secondary,
+            TextAlign::Left,
+            true,
+        );
+    } else if let Some(color) = copybox_core::card_meta::parse_color_swatch(&item.content) {
+        let sw = 26.0;
+        let swatch = RectF::new(body.x, body.y + (body.h - sw) * 0.5, sw, sw);
+        c.fill_rounded(swatch, 9.0, color);
+        c.stroke_rounded(swatch.inset(0.5), 9.0, 1.0, th.border);
+        let txt = ellipsize(c, &display, body.w - sw - 10.0, FontRole::Ui12);
+        c.draw_text(
+            &txt,
+            RectF::new(swatch.x + sw + 10.0, body.y + 1.0, body.w - sw - 10.0, 20.0),
             FontRole::Ui12,
             th.text_primary,
             TextAlign::Left,
             true,
         );
     } else if item.is_code() {
-        c.fill_rounded(body, 10.0, th.code_bg);
+        c.fill_rounded(body, 8.0, th.code_bg);
+        let txt = ellipsize(c, &display, body.w - 12.0, FontRole::Mono11);
         c.draw_text(
-            &display,
-            body.inset(8.0),
+            &txt,
+            RectF::new(body.x + 6.0, body.y + 1.0, body.w - 12.0, 18.0),
             FontRole::Mono11,
             th.text_primary,
             TextAlign::Left,
             true,
         );
     } else {
+        let txt = ellipsize(c, &display, body.w, FontRole::Ui12);
         c.draw_text(
-            &display,
-            body,
+            &txt,
+            RectF::new(body.x, body.y + 1.0, body.w, 20.0),
             FontRole::Ui12,
             th.text_primary,
             TextAlign::Left,
@@ -549,7 +576,7 @@ fn draw_sidebar_clip_card(
         );
     }
 
-    let actions_y = rect.y + rect.h - 38.0;
+    let actions_y = rect.y + rect.h - 26.0;
     c.draw_line(
         rect.x + pad,
         actions_y,
@@ -584,8 +611,8 @@ fn draw_sidebar_clip_card(
 
     let mut bx = rect.x + pad;
     for (label, action, primary, pinned) in actions {
-        let bw = c.gfx.measure_text_width(label, FontRole::Ui105) + 20.0;
-        let br = RectF::new(bx, actions_y + 8.0, bw, 22.0);
+        let bw = c.gfx.measure_text_width(label, FontRole::Ui105) + 14.0;
+        let br = RectF::new(bx, actions_y + 4.0, bw, 18.0);
         if primary {
             c.fill_rounded_gradient(br, 7.0, th.accent_start, th.accent_end);
             c.draw_text(
@@ -614,7 +641,7 @@ fn draw_sidebar_clip_card(
             );
         }
         st.push_hit(br, action, true);
-        bx += bw + 6.0;
+        bx += bw + 4.0;
     }
 }
 
