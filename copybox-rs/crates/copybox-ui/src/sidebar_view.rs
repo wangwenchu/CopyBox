@@ -2707,8 +2707,46 @@ pub fn draw_active_overlay(
             );
         }
         ActiveOverlay::ActionsModules => {
+            let ordered = st.settings_mgr.settings.normalized_action_module_order();
+            let modules: Vec<(String, &'static str)> = ordered
+                .iter()
+                .map(|id| {
+                    let (label, module_id) = match id.as_str() {
+                        ACTION_MODULE_MEDIA => (tr(&lang, "ActionModuleMedia"), ACTION_MODULE_MEDIA),
+                        ACTION_MODULE_SCRATCHPAD => {
+                            (tr(&lang, "ScratchpadTitle"), ACTION_MODULE_SCRATCHPAD)
+                        }
+                        ACTION_MODULE_QUICK_DIR => {
+                            (tr(&lang, "ActionModuleQuickDir"), ACTION_MODULE_QUICK_DIR)
+                        }
+                        ACTION_MODULE_SYSTEM => (tr(&lang, "ActionModuleSystem"), ACTION_MODULE_SYSTEM),
+                        ACTION_MODULE_HARDWARE => {
+                            (tr(&lang, "ActionModuleHardware"), ACTION_MODULE_HARDWARE)
+                        }
+                        ACTION_MODULE_CUSTOM_ACTIONS => {
+                            (tr(&lang, "ActionModuleCustomActions"), ACTION_MODULE_CUSTOM_ACTIONS)
+                        }
+                        _ => (tr(&lang, "ActionModuleCommonTexts"), ACTION_MODULE_COMMON_TEXTS),
+                    };
+                    (label.to_string(), module_id)
+                })
+                .collect();
+
             let mw = (bounds.w - 36.0).clamp(280.0, 360.0);
-            let mh = 300.0;
+            let rows_top = 64.0;
+            let row_h = 32.0;
+            let row_step = 36.0;
+            let rows_h = if modules.is_empty() {
+                0.0
+            } else {
+                (modules.len() as f32 - 1.0) * row_step + row_h
+            };
+            let footer_gap = 12.0;
+            let done_h = 28.0;
+            let bottom_pad = 14.0;
+            let done_y = rows_top + rows_h + footer_gap;
+            let natural_mh = done_y + done_h + bottom_pad;
+            let mh = natural_mh.min((bounds.h - 16.0).max(240.0));
             let mr = RectF::new(
                 bounds.x + (bounds.w - mw) * 0.5,
                 bounds.y + (bounds.h - mh) * 0.5,
@@ -2736,36 +2774,12 @@ pub fn draw_active_overlay(
                 false,
             );
 
-            let ordered = st.settings_mgr.settings.normalized_action_module_order();
-            let modules: Vec<(String, &'static str)> = ordered
-                .iter()
-                .map(|id| {
-                    let (label, module_id) = match id.as_str() {
-                        ACTION_MODULE_MEDIA => (tr(&lang, "ActionModuleMedia"), ACTION_MODULE_MEDIA),
-                        ACTION_MODULE_SCRATCHPAD => {
-                            (tr(&lang, "ScratchpadTitle"), ACTION_MODULE_SCRATCHPAD)
-                        }
-                        ACTION_MODULE_QUICK_DIR => {
-                            (tr(&lang, "ActionModuleQuickDir"), ACTION_MODULE_QUICK_DIR)
-                        }
-                        ACTION_MODULE_SYSTEM => (tr(&lang, "ActionModuleSystem"), ACTION_MODULE_SYSTEM),
-                        ACTION_MODULE_HARDWARE => {
-                            (tr(&lang, "ActionModuleHardware"), ACTION_MODULE_HARDWARE)
-                        }
-                        ACTION_MODULE_CUSTOM_ACTIONS => {
-                            (tr(&lang, "ActionModuleCustomActions"), ACTION_MODULE_CUSTOM_ACTIONS)
-                        }
-                        _ => (tr(&lang, "ActionModuleCommonTexts"), ACTION_MODULE_COMMON_TEXTS),
-                    };
-                    (label.to_string(), module_id)
-                })
-                .collect();
             for (i, (label, module_id)) in modules.iter().enumerate() {
                 let row_r = RectF::new(
                     mr.x + 16.0,
-                    mr.y + 64.0 + i as f32 * 36.0,
+                    mr.y + rows_top + i as f32 * row_step,
                     mw - 32.0,
-                    32.0,
+                    row_h,
                 );
                 let toggle_r = RectF::new(row_r.x, row_r.y, row_r.w - 60.0, row_r.h);
                 let checked = st.settings_mgr.settings.action_module_visible(module_id);
@@ -2806,7 +2820,13 @@ pub fn draw_active_overlay(
                 );
             }
 
-            let done_r = RectF::new(mr.x + mw - 78.0, mr.y + mh - 42.0, 62.0, 28.0);
+            let done_w = 72.0;
+            let done_r = RectF::new(
+                mr.x + mw - 16.0 - done_w,
+                mr.y + done_y,
+                done_w,
+                done_h,
+            );
             draw_pill_btn(
                 c,
                 st,

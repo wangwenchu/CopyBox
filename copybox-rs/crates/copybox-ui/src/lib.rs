@@ -351,6 +351,86 @@ mod tests {
             "edge auto-wake toggle must be visible in General settings"
         );
 
+        // 4b. Quick-layout "Manage modules" overlay: all rows fit and Done stays clear
+        st.sidebar_view = SidebarView::Actions;
+        st.overlay = ActiveOverlay::ActionsModules;
+        gfx.render_offscreen_png(
+            360,
+            720,
+            1.5,
+            &out_dir.join("sidebar_actions_modules.png"),
+            |c| {
+                render_sidebar(c, &mut st, 360.0, 720.0, None);
+            },
+        )
+        .unwrap();
+        let panel_rect = st
+            .hit_zones
+            .iter()
+            .rev()
+            .find(|z| z.action == UiAction::FocusField(FocusedField::None) && z.rect.w > 200.0)
+            .map(|z| z.rect)
+            .expect("modules overlay panel must be pushed");
+        let done_rect = st
+            .hit_zones
+            .iter()
+            .rev()
+            .find(|z| z.action == UiAction::OverlayCancel && z.rect.w < 200.0)
+            .map(|z| z.rect)
+            .expect("modules overlay done button must be pushed");
+        let overlaps = |a: crate::gfx::RectF, b: crate::gfx::RectF| {
+            a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y
+        };
+        assert!(
+            done_rect.x >= panel_rect.x
+                && done_rect.x + done_rect.w <= panel_rect.x + panel_rect.w
+                && done_rect.y >= panel_rect.y
+                && done_rect.y + done_rect.h <= panel_rect.y + panel_rect.h,
+            "done button must stay inside the modules panel: done={done_rect:?} panel={panel_rect:?}"
+        );
+        let toggle_zones: Vec<_> = st
+            .hit_zones
+            .iter()
+            .filter(|z| matches!(z.action, UiAction::ToggleActionsModule(_)))
+            .collect();
+        let move_zones: Vec<_> = st
+            .hit_zones
+            .iter()
+            .filter(|z| matches!(z.action, UiAction::MoveActionsModule(_, _)))
+            .collect();
+        assert_eq!(toggle_zones.len(), 7, "all 7 module rows must be rendered");
+        assert_eq!(move_zones.len(), 14, "every module row must expose up/down buttons");
+        for z in toggle_zones.iter().chain(move_zones.iter()) {
+            assert!(
+                z.rect.y >= panel_rect.y
+                    && z.rect.y + z.rect.h <= panel_rect.y + panel_rect.h,
+                "module row control must stay inside the panel: row={:?} panel={panel_rect:?}",
+                z.rect
+            );
+            assert!(
+                !overlaps(z.rect, done_rect),
+                "module row control {:?} must not overlap done button {done_rect:?}",
+                z.rect
+            );
+            assert!(
+                z.rect.y + z.rect.h <= done_rect.y,
+                "module row controls must stay above the done button footer: row={:?} done={done_rect:?}",
+                z.rect
+            );
+        }
+        let hit_done = st
+            .hit_test(
+                done_rect.x + done_rect.w * 0.5,
+                done_rect.y + done_rect.h * 0.5,
+            )
+            .map(|(_, z)| z.action.clone());
+        assert_eq!(
+            hit_done,
+            Some(UiAction::OverlayCancel),
+            "done button in modules overlay must be clickable"
+        );
+        st.overlay = ActiveOverlay::None;
+
         // 5. Centered Dark
         st.sidebar_view = SidebarView::Clipboard;
         gfx.render_offscreen_png(860, 580, 1.5, &out_dir.join("centered_dark.png"), |c| {
@@ -526,6 +606,7 @@ mod tests {
             "sidebar_light.png",
             "sidebar_actions.png",
             "sidebar_actions_edit.png",
+            "sidebar_actions_modules.png",
             "sidebar_settings.png",
             "sidebar_settings_v41.png",
             "sidebar_multiselect.png",
