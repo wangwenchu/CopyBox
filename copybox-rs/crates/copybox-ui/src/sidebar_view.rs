@@ -998,10 +998,11 @@ fn draw_sidebar_actions(
         y += sp_h + 8.0;
     }
 
-    // Module: Quick folders (multiple editable paths, Enter or Open to jump)
+    // Module: Quick folders (read-only by default; explicit Edit mode prevents accidental changes)
     if module_id == ACTION_MODULE_QUICK_DIR
         && st.settings_mgr.settings.action_module_visible(ACTION_MODULE_QUICK_DIR)
     {
+        let qd_editing = st.quick_dir_editing;
         let rows = st.quick_dir_inputs.len().max(1);
         let qd_h = 36.0 + rows as f32 * 46.0 + 4.0;
         let qd_r = RectF::new(area.x + pad, y, w, qd_h);
@@ -1016,19 +1017,48 @@ fn draw_sidebar_actions(
             TextAlign::Left,
             true,
         );
-        let add_r = RectF::new(qd_r.x + qd_r.w - 92.0, qd_r.y + 3.0, 82.0, 22.0);
-        draw_pill_btn(
-            c,
-            st,
-            th,
-            add_r,
-            tr(&lang, "QuickDirAdd"),
-            false,
-            false,
-            false,
-            hover_pt.map(|(x, y)| add_r.contains(x, y)).unwrap_or(false),
-            UiAction::AddQuickDir,
-        );
+        if qd_editing {
+            let done_r = RectF::new(qd_r.x + qd_r.w - 58.0, qd_r.y + 3.0, 50.0, 22.0);
+            let add_r = RectF::new(done_r.x - 80.0, qd_r.y + 3.0, 76.0, 22.0);
+            draw_pill_btn(
+                c,
+                st,
+                th,
+                add_r,
+                tr(&lang, "QuickDirAdd"),
+                false,
+                false,
+                false,
+                hover_pt.map(|(x, y)| add_r.contains(x, y)).unwrap_or(false),
+                UiAction::AddQuickDir,
+            );
+            draw_pill_btn(
+                c,
+                st,
+                th,
+                done_r,
+                tr(&lang, "QuickDirDone"),
+                false,
+                true,
+                false,
+                hover_pt.map(|(x, y)| done_r.contains(x, y)).unwrap_or(false),
+                UiAction::FinishEditQuickDir,
+            );
+        } else {
+            let edit_r = RectF::new(qd_r.x + qd_r.w - 58.0, qd_r.y + 3.0, 50.0, 22.0);
+            draw_pill_btn(
+                c,
+                st,
+                th,
+                edit_r,
+                tr(&lang, "QuickDirEdit"),
+                false,
+                false,
+                false,
+                hover_pt.map(|(x, y)| edit_r.contains(x, y)).unwrap_or(false),
+                UiAction::BeginEditQuickDir,
+            );
+        }
 
         for i in 0..rows {
             let row_y = qd_r.y + 34.0 + i as f32 * 46.0;
@@ -1036,50 +1066,90 @@ fn draw_sidebar_actions(
             c.fill_rounded(row_r, 8.0, th.input_bg);
             c.stroke_rounded(row_r.inset(0.5), 8.0, 1.0, th.border);
 
-            let input_r = RectF::new(row_r.x + 6.0, row_r.y + 3.0, row_r.w - 100.0, 34.0);
-            let qd_state = st
-                .quick_dir_inputs
-                .get(i)
-                .cloned()
-                .unwrap_or_else(|| crate::text_input::TextFieldState::new(""));
-            draw_text_input(
-                c,
-                st,
-                th,
-                input_r,
-                FocusedField::QuickDir(i),
-                &qd_state,
-                tr(&lang, "QuickDirPlaceholder"),
-                None,
-                false,
-            );
+            if qd_editing {
+                let input_r = RectF::new(row_r.x + 6.0, row_r.y + 3.0, row_r.w - 100.0, 34.0);
+                let qd_state = st
+                    .quick_dir_inputs
+                    .get(i)
+                    .cloned()
+                    .unwrap_or_else(|| crate::text_input::TextFieldState::new(""));
+                draw_text_input(
+                    c,
+                    st,
+                    th,
+                    input_r,
+                    FocusedField::QuickDir(i),
+                    &qd_state,
+                    tr(&lang, "QuickDirPlaceholder"),
+                    None,
+                    false,
+                );
 
-            let open_r = RectF::new(row_r.x + row_r.w - 88.0, row_r.y + 7.0, 42.0, 26.0);
-            draw_pill_btn(
-                c,
-                st,
-                th,
-                open_r,
-                tr(&lang, "QuickDirOpen"),
-                false,
-                true,
-                false,
-                hover_pt.map(|(x, y)| open_r.contains(x, y)).unwrap_or(false),
-                UiAction::OpenQuickDir(i),
-            );
+                let open_r = RectF::new(row_r.x + row_r.w - 88.0, row_r.y + 7.0, 42.0, 26.0);
+                draw_pill_btn(
+                    c,
+                    st,
+                    th,
+                    open_r,
+                    tr(&lang, "QuickDirOpen"),
+                    false,
+                    true,
+                    false,
+                    hover_pt.map(|(x, y)| open_r.contains(x, y)).unwrap_or(false),
+                    UiAction::OpenQuickDir(i),
+                );
 
-            let del_r = RectF::new(row_r.x + row_r.w - 40.0, row_r.y + 8.0, 26.0, 24.0);
-            draw_icon_btn(
-                c,
-                st,
-                th,
-                del_r,
-                IconKind::Trash,
-                false,
-                true,
-                hover_pt.map(|(x, y)| del_r.contains(x, y)).unwrap_or(false),
-                UiAction::DeleteQuickDir(i),
-            );
+                let del_r = RectF::new(row_r.x + row_r.w - 40.0, row_r.y + 8.0, 26.0, 24.0);
+                draw_icon_btn(
+                    c,
+                    st,
+                    th,
+                    del_r,
+                    IconKind::Trash,
+                    false,
+                    true,
+                    hover_pt.map(|(x, y)| del_r.contains(x, y)).unwrap_or(false),
+                    UiAction::DeleteQuickDir(i),
+                );
+            } else {
+                let path_text = st
+                    .quick_dir_inputs
+                    .get(i)
+                    .map(|f| f.text.trim().to_string())
+                    .unwrap_or_default();
+                let input_r = RectF::new(row_r.x + 8.0, row_r.y + 3.0, row_r.w - 64.0, 34.0);
+                let label = if path_text.is_empty() {
+                    tr(&lang, "QuickDirPlaceholder").to_string()
+                } else {
+                    ellipsize(c, &path_text, input_r.w, FontRole::Ui115)
+                };
+                c.draw_text(
+                    &label,
+                    input_r,
+                    FontRole::Ui115,
+                    if path_text.is_empty() {
+                        th.text_tertiary
+                    } else {
+                        th.text_primary
+                    },
+                    TextAlign::Left,
+                    true,
+                );
+
+                let open_r = RectF::new(row_r.x + row_r.w - 52.0, row_r.y + 7.0, 44.0, 26.0);
+                draw_pill_btn(
+                    c,
+                    st,
+                    th,
+                    open_r,
+                    tr(&lang, "QuickDirOpen"),
+                    false,
+                    true,
+                    false,
+                    hover_pt.map(|(x, y)| open_r.contains(x, y)).unwrap_or(false),
+                    UiAction::OpenQuickDir(i),
+                );
+            }
         }
         y += qd_h + 8.0;
     }

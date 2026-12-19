@@ -1747,6 +1747,12 @@ impl WindowHost {
         let lang = self.state.lang().to_string();
         match action {
             UiAction::SwitchTab(view) => {
+                if self.state.sidebar_view == SidebarView::Actions
+                    && view != SidebarView::Actions
+                    && self.state.quick_dir_editing
+                {
+                    self.finish_quick_dir_edit();
+                }
                 self.state.sidebar_view = view;
                 self.state.focused = FocusedField::None;
                 if view == SidebarView::Clipboard {
@@ -1761,6 +1767,11 @@ impl WindowHost {
                 self.state.focused = FocusedField::None;
             }
             UiAction::OpenSettings => {
+                if self.state.sidebar_view == SidebarView::Actions
+                    && self.state.quick_dir_editing
+                {
+                    self.finish_quick_dir_edit();
+                }
                 self.state.settings_scroll_y = 0.0;
                 self.state.focused = FocusedField::None;
                 if self.is_sidebar() {
@@ -1775,6 +1786,9 @@ impl WindowHost {
                 }
             }
             UiAction::CloseSettings => {
+                if self.state.quick_dir_editing {
+                    self.finish_quick_dir_edit();
+                }
                 if self.is_sidebar() {
                     self.state.sidebar_view = SidebarView::Clipboard;
                     self.state.list_scroll_y = 0.0;
@@ -2205,6 +2219,8 @@ impl WindowHost {
                 } else {
                     self.state.settings_mgr.settings.quick_directories.push(path.clone());
                 }
+                self.state.quick_dir_editing = false;
+                self.state.focused = FocusedField::None;
                 let _ = self.state.settings_mgr.save();
                 if !self.state.is_pinned {
                     self.hide_window(false);
@@ -2212,6 +2228,7 @@ impl WindowHost {
                 let _ = open_url_or_uri(&path);
             }
             UiAction::AddQuickDir => {
+                self.state.quick_dir_editing = true;
                 self.state.settings_mgr.settings.quick_directories.push(String::new());
                 self.state
                     .quick_dir_inputs
@@ -2219,6 +2236,13 @@ impl WindowHost {
                 let idx = self.state.quick_dir_inputs.len() - 1;
                 self.state.focused = FocusedField::QuickDir(idx);
                 let _ = self.state.settings_mgr.save();
+            }
+            UiAction::BeginEditQuickDir => {
+                self.state.quick_dir_editing = true;
+                self.state.focused = FocusedField::None;
+            }
+            UiAction::FinishEditQuickDir => {
+                self.finish_quick_dir_edit();
             }
             UiAction::DeleteQuickDir(idx) => {
                 if idx < self.state.settings_mgr.settings.quick_directories.len() {
@@ -2784,6 +2808,29 @@ impl WindowHost {
         unsafe {
             let _ = DestroyWindow(self.hwnd);
         }
+    }
+
+    fn finish_quick_dir_edit(&mut self) {
+        self.state.quick_dir_editing = false;
+        if matches!(self.state.focused, FocusedField::QuickDir(_)) {
+            self.state.focused = FocusedField::None;
+        }
+        let mut texts: Vec<String> = Vec::new();
+        let mut kept_inputs = Vec::new();
+        for f in self.state.quick_dir_inputs.drain(..) {
+            let text = f.text.trim().to_string();
+            if !text.is_empty() {
+                texts.push(text.clone());
+                kept_inputs.push(crate::text_input::TextFieldState::new(text));
+            }
+        }
+        if kept_inputs.is_empty() {
+            texts.push(String::new());
+            kept_inputs.push(crate::text_input::TextFieldState::new(""));
+        }
+        self.state.quick_dir_inputs = kept_inputs;
+        self.state.settings_mgr.settings.quick_directories = texts;
+        let _ = self.state.settings_mgr.save();
     }
 
     fn on_text_changed(&mut self) {
@@ -3402,6 +3449,9 @@ unsafe extern "system" fn main_wnd_proc(
                         h.invalidate();
                     } else if h.is_sidebar() && h.state.sidebar_view == SidebarView::Settings {
                         h.state.sidebar_view = SidebarView::Clipboard;
+                        h.invalidate();
+                    } else if h.state.quick_dir_editing {
+                        h.finish_quick_dir_edit();
                         h.invalidate();
                     } else if h.state.multi_select_mode || !h.state.selected_card_ids.is_empty() {
                         h.state.clear_multi_select();

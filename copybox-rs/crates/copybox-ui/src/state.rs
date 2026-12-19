@@ -117,6 +117,8 @@ pub enum UiAction {
     OpenQuickDir(usize),
     AddQuickDir,
     DeleteQuickDir(usize),
+    BeginEditQuickDir,
+    FinishEditQuickDir,
     RunCustomAction(usize),
     DeleteCustomAction(usize),
     OpenAddActionOverlay,
@@ -226,6 +228,7 @@ pub struct AppState {
     pub search_input: TextFieldState,
     pub scratchpad_input: TextFieldState,
     pub quick_dir_inputs: Vec<TextFieldState>,
+    pub quick_dir_editing: bool,
     pub scratchpad_expanded: bool,
     pub blacklist_input: TextFieldState,
     pub max_save_days_input: TextFieldState,
@@ -328,6 +331,7 @@ impl AppState {
             search_input: TextFieldState::new(""),
             scratchpad_input: TextFieldState::new(scratch),
             quick_dir_inputs: quick_dirs.into_iter().map(TextFieldState::new).collect(),
+            quick_dir_editing: false,
             scratchpad_expanded: scratch_expanded,
             blacklist_input: TextFieldState::new(blacklist),
             max_save_days_input: TextFieldState::new(max_save_days),
@@ -452,6 +456,10 @@ impl AppState {
     pub fn reset_to_clipboard_view(&mut self) {
         self.sidebar_view = SidebarView::Clipboard;
         self.overlay = ActiveOverlay::None;
+        self.quick_dir_editing = false;
+        if matches!(self.focused, FocusedField::QuickDir(_)) {
+            self.focused = FocusedField::None;
+        }
         self.list_scroll_y = 0.0;
         self.selected_index = 0;
         self.search_input.clear();

@@ -26,7 +26,7 @@ mod tests {
     use crate::centered_view::render_centered;
     use crate::gfx::GfxContext;
     use crate::sidebar_view::render_sidebar;
-    use crate::state::{ActiveOverlay, AppState, SidebarView};
+    use crate::state::{ActiveOverlay, AppState, FocusedField, SidebarView, UiAction};
     use crate::text_input::TextFieldState;
 
     #[test]
@@ -187,54 +187,104 @@ mod tests {
         })
         .unwrap();
 
-        // 3. Sidebar Actions Dark
+        // 3. Sidebar Actions Dark — Quick folder stays read-only until explicit Edit mode
         st.settings_mgr.settings.theme_mode = "Dark".to_string();
         st.sidebar_view = SidebarView::Actions;
+        st.quick_dir_editing = false;
         st.media.has_media = false;
         gfx.render_offscreen_png(360, 720, 1.5, &out_dir.join("sidebar_actions.png"), |c| {
             render_sidebar(c, &mut st, 360.0, 720.0, None);
         })
         .unwrap();
-        let hit_add_dir = st.hit_test(300.0, 188.0).map(|(_, z)| z.action.clone());
-        assert_eq!(
-            hit_add_dir,
-            Some(crate::state::UiAction::AddQuickDir),
-            "add quick folder button must be clickable"
-        );
-        let hit_dir_input = st.hit_test(100.0, 220.0).map(|(_, z)| z.action.clone());
-        assert_eq!(
-            hit_dir_input,
-            Some(crate::state::UiAction::FocusFieldAt(
-                crate::state::FocusedField::QuickDir(0)
+        assert!(
+            st.hit_zones.iter().all(|z| !matches!(
+                z.action,
+                UiAction::FocusFieldAt(FocusedField::QuickDir(_))
             )),
-            "quick folder path must be directly editable"
+            "quick folder rows must be read-only until edit mode is entered"
         );
-        let hit_open_dir = st.hit_test(280.0, 225.0).map(|(_, z)| z.action.clone());
+        assert!(
+            st.hit_zones.iter().all(|z| !matches!(
+                z.action,
+                UiAction::DeleteQuickDir(_) | UiAction::AddQuickDir
+            )),
+            "quick folder mutation controls must be hidden outside edit mode"
+        );
+        let hit_edit_dir = st
+            .hit_zones
+            .iter()
+            .rev()
+            .find(|z| z.action == UiAction::BeginEditQuickDir)
+            .map(|z| z.rect)
+            .expect("quick folder edit button must be visible");
+        let hit_edit = st
+            .hit_test(hit_edit_dir.x + hit_edit_dir.w * 0.5, hit_edit_dir.y + hit_edit_dir.h * 0.5)
+            .map(|(_, z)| z.action.clone());
         assert_eq!(
-            hit_open_dir,
-            Some(crate::state::UiAction::OpenQuickDir(0)),
-            "quick folder open button must be clickable"
+            hit_edit,
+            Some(UiAction::BeginEditQuickDir),
+            "quick folder edit button must be clickable"
         );
-        let hit_delete_dir = st.hit_test(310.0, 225.0).map(|(_, z)| z.action.clone());
-        assert_eq!(
-            hit_delete_dir,
-            Some(crate::state::UiAction::DeleteQuickDir(0)),
-            "quick folder delete button must be clickable"
+        let check_zone = |st: &AppState, action: UiAction, msg: &str| {
+            let rect = st
+                .hit_zones
+                .iter()
+                .rev()
+                .find(|z| z.action == action)
+                .map(|z| z.rect);
+            assert!(rect.is_some(), "{msg}");
+            let rect = rect.unwrap();
+            let got = st
+                .hit_test(rect.x + rect.w * 0.5, rect.y + rect.h * 0.5)
+                .map(|(_, z)| z.action.clone());
+            assert_eq!(got, Some(action), "{msg}");
+        };
+        check_zone(
+            &st,
+            UiAction::OpenQuickDir(0),
+            "quick folder open button must stay clickable in view mode",
         );
+
+        st.quick_dir_editing = true;
         st.quick_dir_inputs.push(TextFieldState::new("D:\\Temp"));
-        gfx.render_offscreen_png(360, 720, 1.5, &out_dir.join("sidebar_actions.png"), |c| {
-            render_sidebar(c, &mut st, 360.0, 720.0, None);
-        })
+        gfx.render_offscreen_png(
+            360,
+            720,
+            1.5,
+            &out_dir.join("sidebar_actions_edit.png"),
+            |c| {
+                render_sidebar(c, &mut st, 360.0, 720.0, None);
+            },
+        )
         .unwrap();
-        let hit_second_dir = st.hit_test(100.0, 266.0).map(|(_, z)| z.action.clone());
-        assert_eq!(
-            hit_second_dir,
-            Some(crate::state::UiAction::FocusFieldAt(
-                crate::state::FocusedField::QuickDir(1)
-            )),
-            "second quick folder path must be directly editable"
+        check_zone(&st, UiAction::AddQuickDir, "add quick folder button must be clickable");
+        check_zone(
+            &st,
+            UiAction::FocusFieldAt(FocusedField::QuickDir(0)),
+            "quick folder path must be editable in edit mode",
+        );
+        check_zone(
+            &st,
+            UiAction::FocusFieldAt(FocusedField::QuickDir(1)),
+            "second quick folder path must be editable in edit mode",
+        );
+        check_zone(
+            &st,
+            UiAction::OpenQuickDir(0),
+            "quick folder open button must be clickable in edit mode",
+        );
+        check_zone(
+            &st,
+            UiAction::DeleteQuickDir(0),
+            "quick folder delete button must be clickable in edit mode",
+        );
+        check_zone(
+            &st,
+            UiAction::FinishEditQuickDir,
+            "quick folder done button must leave edit mode",
         );
         st.quick_dir_inputs.truncate(1);
+        st.quick_dir_editing = false;
 
         // 4. Sidebar Settings Dark (top nav stays clickable after scrolling settings)
         st.sidebar_view = SidebarView::Settings;
@@ -443,6 +493,7 @@ mod tests {
             "sidebar_dark.png",
             "sidebar_light.png",
             "sidebar_actions.png",
+            "sidebar_actions_edit.png",
             "sidebar_settings.png",
             "sidebar_settings_v41.png",
             "sidebar_multiselect.png",
