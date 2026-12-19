@@ -108,8 +108,10 @@ const WM_APP_LAN_EVENT: u32 = WM_APP + 13;
 const WM_APP_HARDWARE_SYNC: u32 = WM_APP + 14;
 const WM_APP_OUTSIDE_CLICK: u32 = WM_APP + 15;
 const WM_APP_ANIM_TICK: u32 = WM_APP + 16;
+const WM_APP_CTRL_RIGHT_TOGGLE: u32 = WM_APP + 17;
 
 static ACTIVE_HOOK_HWND: AtomicIsize = AtomicIsize::new(0);
+static GLOBAL_HOOK_HWND: AtomicIsize = AtomicIsize::new(0);
 static PENDING_BRIGHTNESS: AtomicI32 = AtomicI32::new(-1);
 static PENDING_VOLUME: AtomicI32 = AtomicI32::new(-1);
 static HW_SLIDER_WORKER_RUNNING: AtomicBool = AtomicBool::new(false);
@@ -242,6 +244,34 @@ unsafe extern "system" fn low_level_mouse_proc(
     CallNextHookEx(None, code, wparam, lparam)
 }
 
+unsafe extern "system" fn global_ctrl_right_mouse_proc(
+    code: i32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+) -> LRESULT {
+    if code >= 0 {
+        let msg = wparam.0 as u32;
+        if msg == WM_RBUTTONDOWN || msg == WM_RBUTTONUP {
+            let ctrl_down = (GetAsyncKeyState(VK_CONTROL.0 as i32) as u16 & 0x8000) != 0;
+            if ctrl_down {
+                let raw_hwnd = GLOBAL_HOOK_HWND.load(Ordering::Relaxed);
+                if raw_hwnd != 0 {
+                    if msg == WM_RBUTTONDOWN {
+                        let _ = PostMessageW(
+                            HWND(raw_hwnd as *mut _),
+                            WM_APP_CTRL_RIGHT_TOGGLE,
+                            WPARAM(0),
+                            LPARAM(0),
+                        );
+                    }
+                    return LRESULT(1);
+                }
+            }
+        }
+    }
+    CallNextHookEx(None, code, wparam, lparam)
+}
+
 const TIMER_EDGE_POLL: usize = 1;
 const TIMER_MEM_REFRESH: usize = 2;
 const TIMER_HW_SYNC: usize = 3;
@@ -319,6 +349,7 @@ struct WindowHost {
     shown_at: Instant,
     prev_mouse_down: bool,
     mouse_hook: Option<HHOOK>,
+    global_mouse_hook: Option<HHOOK>,
 
     slide_anim: Option<SlideAnim>,
     active_dock_left: bool,
@@ -805,6 +836,32 @@ impl WindowHost {
     fn uninstall_outside_mouse_hook(&mut self) {
         ACTIVE_HOOK_HWND.store(0, Ordering::SeqCst);
         if let Some(hh) = self.mouse_hook.take() {
+            unsafe {
+                let _ = UnhookWindowsHookEx(hh);
+            }
+        }
+    }
+
+    fn install_global_mouse_hook(&mut self) {
+        if self.global_mouse_hook.is_some() {
+            return;
+        }
+        GLOBAL_HOOK_HWND.store(self.hwnd.0 as isize, Ordering::SeqCst);
+        unsafe {
+            let hmod: windows::Win32::Foundation::HINSTANCE = GetModuleHandleW(None)
+                .map(Into::into)
+                .unwrap_or_default();
+            if let Ok(hh) =
+                SetWindowsHookExW(WH_MOUSE_LL, Some(global_ctrl_right_mouse_proc), hmod, 0)
+            {
+                self.global_mouse_hook = Some(hh);
+            }
+        }
+    }
+
+    fn uninstall_global_mouse_hook(&mut self) {
+        GLOBAL_HOOK_HWND.store(0, Ordering::SeqCst);
+        if let Some(hh) = self.global_mouse_hook.take() {
             unsafe {
                 let _ = UnhookWindowsHookEx(hh);
             }
@@ -3545,6 +3602,14 @@ unsafe extern "system" fn main_wnd_proc(
             }
             LRESULT(0)
         }
+        WM_APP_CTRL_RIGHT_TOGGLE => {
+            if let Some(h) = get_host(hwnd) {
+                if !h.in_modal_dialog {
+                    h.toggle_window();
+                }
+            }
+            LRESULT(0)
+        }
         WM_APP_ANIM_TICK => {
             if let Some(h) = get_host(hwnd) {
                 h.step_slide_anim();
@@ -3576,6 +3641,7 @@ unsafe extern "system" fn main_wnd_proc(
                 let _ = KillTimer(hwnd, TIMER_RETENTION_PRUNE);
                 stop_vsync_anim_pacer();
                 h.uninstall_outside_mouse_hook();
+                h.uninstall_global_mouse_hook();
                 h.preview_popup.destroy();
                 h.thumbs.clear();
                 h.rt = None;
@@ -3714,6 +3780,7 @@ pub fn run_app(
             shown_at: Instant::now(),
             prev_mouse_down: false,
             mouse_hook: None,
+            global_mouse_hook: None,
             slide_anim: None,
             active_dock_left: init_dock_left,
             preview_popup: PreviewPopup::new(),
@@ -3733,6 +3800,7 @@ pub fn run_app(
         }
         let clip_ok = attach_clipboard_listener(hwnd);
         host.register_all_hotkeys();
+        host.install_global_mouse_hook();
         let _ = SetTimer(hwnd, TIMER_EDGE_POLL, 50, None);
         let _ = SetTimer(hwnd, TIMER_RETENTION_PRUNE, 3_600_000, None);
 
