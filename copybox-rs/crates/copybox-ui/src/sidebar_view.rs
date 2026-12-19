@@ -141,26 +141,9 @@ pub fn render_sidebar(
             UiAction::TogglePinWindow,
         );
     } else {
-        // View-specific quick actions stay left of the global pin button.
         let bs = 26.0;
-        let gap = 5.0;
         let btn_y = 9.0;
         let pin_r = RectF::new(dip_w - 16.0 - bs, btn_y, bs, bs);
-        let last_r = RectF::new(pin_r.x - gap - bs, btn_y, bs, bs);
-        if st.sidebar_view == SidebarView::Clipboard {
-            let more_r = last_r;
-            draw_icon_btn(
-                c,
-                st,
-                &th,
-                more_r,
-                IconKind::More,
-                false,
-                false,
-                hover_pt.map(|(x, y)| more_r.contains(x, y)).unwrap_or(false),
-                UiAction::OpenClipboardMoreMenu,
-            );
-        }
         draw_icon_btn(
             c,
             st,

@@ -88,8 +88,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use crate::centered_view::render_centered;
 use crate::context_menu::{
     confirm_dialog, pick_folder, pick_open_file, pick_save_file, show_card_context_menu,
-    show_clipboard_more_menu, show_tag_assign_menu, show_tag_delete_menu, CardMenuChoice,
-    ClipboardMoreChoice,
+    show_clipboard_context_menu, show_tag_assign_menu, show_tag_delete_menu, CardMenuChoice,
+    ClipboardContextChoice,
 };
 use crate::gfx::{FontRole, GfxContext, LayeredSurface, RectF, ThumbCache};
 use crate::pin_window::spawn_pin_image_window;
@@ -1584,6 +1584,9 @@ impl WindowHost {
                 self.state.paste_queue.retain(|q| q.id != item.id);
                 self.state.reload_all();
             }
+            CardMenuChoice::ClearAll => {
+                self.dispatch_action(UiAction::ClearAllRecordsConfirm, 0.0);
+            }
         }
         self.invalidate();
     }
@@ -2539,26 +2542,36 @@ impl WindowHost {
                     self.state.set_toast(tr(&lang, "ToastClipboardCleared").to_string());
                 }
             }
-            UiAction::OpenClipboardMoreMenu => {
+            UiAction::OpenClipboardContextMenu => {
                 let multi = self.state.multi_select_mode || !self.state.selected_card_ids.is_empty();
                 let batch = self.state.external_batch_active;
+                let can_scroll_top = self.state.list_scroll_y > 0.5;
                 self.in_modal_dialog = true;
-                let choice = show_clipboard_more_menu(self.hwnd, &lang, multi, batch);
+                let choice = show_clipboard_context_menu(
+                    self.hwnd,
+                    &lang,
+                    multi,
+                    batch,
+                    can_scroll_top,
+                );
                 self.in_modal_dialog = false;
                 match choice {
-                    Some(ClipboardMoreChoice::ClearAll) => {
+                    Some(ClipboardContextChoice::ClearAll) => {
                         self.dispatch_action(UiAction::ClearAllRecordsConfirm, click_x)
                     }
-                    Some(ClipboardMoreChoice::OpenSettings) => {
+                    Some(ClipboardContextChoice::OpenSettings) => {
                         self.dispatch_action(UiAction::OpenSettings, click_x)
                     }
-                    Some(ClipboardMoreChoice::ToggleMultiSelect) => {
+                    Some(ClipboardContextChoice::ToggleMultiSelect) => {
                         self.dispatch_action(UiAction::ToggleMultiSelectMode, click_x)
                     }
-                    Some(ClipboardMoreChoice::ToggleExternalBatch) => {
+                    Some(ClipboardContextChoice::ToggleExternalBatch) => {
                         self.dispatch_action(UiAction::ToggleExternalBatch, click_x)
                     }
-                    Some(ClipboardMoreChoice::Exit) => {
+                    Some(ClipboardContextChoice::ScrollToTop) => {
+                        self.dispatch_action(UiAction::ScrollListToTop, click_x)
+                    }
+                    Some(ClipboardContextChoice::Exit) => {
                         self.in_modal_dialog = true;
                         let ok = confirm_dialog(
                             self.hwnd,
@@ -3218,6 +3231,10 @@ unsafe extern "system" fn main_wnd_proc(
             if let Some(h) = get_host(hwnd) {
                 let dip_x = (lparam.0 & 0xFFFF) as i16 as f32 / h.dpi_scale;
                 let dip_y = ((lparam.0 >> 16) & 0xFFFF) as i16 as f32 / h.dpi_scale;
+                let on_clipboard_page =
+                    (h.is_sidebar() && h.state.sidebar_view == SidebarView::Clipboard)
+                        || (!h.is_sidebar() && h.state.overlay == ActiveOverlay::None);
+                let mut handled = false;
                 if let Some((_, zone)) = h.state.hit_test(dip_x, dip_y) {
                     let act = zone.action.clone();
                     let card_idx = zone.card_idx;
@@ -3230,12 +3247,17 @@ unsafe extern "system" fn main_wnd_proc(
                             if del {
                                 h.dispatch_action(UiAction::DeleteCustomTag(tag.to_string()), dip_x);
                             }
+                            handled = true;
                         }
                     } else if let Some(idx) = card_idx {
                         if let Some(id) = h.state.cards.get(idx).map(|c| c.id) {
                             h.dispatch_action(UiAction::CardContextMenu(id), dip_x);
+                            handled = true;
                         }
                     }
+                }
+                if on_clipboard_page && !handled {
+                    h.dispatch_action(UiAction::OpenClipboardContextMenu, dip_x);
                 }
             }
             LRESULT(0)

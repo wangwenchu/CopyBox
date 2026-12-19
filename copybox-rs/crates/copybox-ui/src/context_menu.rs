@@ -33,14 +33,16 @@ pub enum CardMenuChoice {
     ClearTag,
     CreateNewTag,
     Delete,
+    ClearAll,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ClipboardMoreChoice {
+pub enum ClipboardContextChoice {
     ClearAll,
     OpenSettings,
     ToggleMultiSelect,
     ToggleExternalBatch,
+    ScrollToTop,
     Exit,
 }
 
@@ -48,7 +50,8 @@ const CMD_MORE_CLEAR_ALL: u32 = 3001;
 const CMD_MORE_SETTINGS: u32 = 3002;
 const CMD_MORE_MULTI_SELECT: u32 = 3003;
 const CMD_MORE_EXTERNAL_BATCH: u32 = 3004;
-const CMD_MORE_EXIT: u32 = 3005;
+const CMD_MORE_SCROLL_TOP: u32 = 3005;
+const CMD_MORE_EXIT: u32 = 3006;
 
 const CMD_COPY: u32 = 1001;
 const CMD_PASTE_PLAIN: u32 = 1002;
@@ -62,37 +65,48 @@ const CMD_TOGGLE_PIN: u32 = 1009;
 const CMD_CLEAR_TAG: u32 = 1010;
 const CMD_NEW_TAG: u32 = 1011;
 const CMD_DELETE: u32 = 1012;
+const CMD_CLEAR_ALL: u32 = 1013;
 const CMD_TAG_BASE: u32 = 2000;
 
 fn to_wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(Some(0)).collect()
 }
 
-pub fn show_clipboard_more_menu(
+pub fn show_clipboard_context_menu(
     hwnd: HWND,
     lang: &str,
     multi_active: bool,
     batch_active: bool,
-) -> Option<ClipboardMoreChoice> {
+    can_scroll_top: bool,
+) -> Option<ClipboardContextChoice> {
     unsafe {
         let hmenu = CreatePopupMenu().ok()?;
         let add = |id: u32, text: String| {
             let w = to_wide(&text);
             let _ = AppendMenuW(hmenu, MF_STRING, id as usize, PCWSTR(w.as_ptr()));
         };
-        add(
-            CMD_MORE_CLEAR_ALL,
-            tr(lang, "MenuClearAll").to_string(),
-        );
+        add(CMD_MORE_CLEAR_ALL, tr(lang, "MenuClearAll").to_string());
         let _ = AppendMenuW(hmenu, MF_SEPARATOR, 0, PCWSTR::null());
         add(
             CMD_MORE_MULTI_SELECT,
-            format!("{} {}", if multi_active { "✓" } else { " " }, tr(lang, "TipMultiSelect")),
+            format!(
+                "{} {}",
+                if multi_active { "✓" } else { " " },
+                tr(lang, "TipMultiSelect")
+            ),
         );
         add(
             CMD_MORE_EXTERNAL_BATCH,
-            format!("{} {}", if batch_active { "✓" } else { " " }, tr(lang, "TipExternalBatch")),
+            format!(
+                "{} {}",
+                if batch_active { "✓" } else { " " },
+                tr(lang, "TipExternalBatch")
+            ),
         );
+        if can_scroll_top {
+            let _ = AppendMenuW(hmenu, MF_SEPARATOR, 0, PCWSTR::null());
+            add(CMD_MORE_SCROLL_TOP, tr(lang, "BackToTop").to_string());
+        }
         let _ = AppendMenuW(hmenu, MF_SEPARATOR, 0, PCWSTR::null());
         add(CMD_MORE_SETTINGS, tr(lang, "SettingsTitle").to_string());
         add(CMD_MORE_EXIT, tr(lang, "MenuExit").to_string());
@@ -112,11 +126,12 @@ pub fn show_clipboard_more_menu(
         let _ = DestroyMenu(hmenu);
 
         match cmd {
-            CMD_MORE_CLEAR_ALL => Some(ClipboardMoreChoice::ClearAll),
-            CMD_MORE_SETTINGS => Some(ClipboardMoreChoice::OpenSettings),
-            CMD_MORE_MULTI_SELECT => Some(ClipboardMoreChoice::ToggleMultiSelect),
-            CMD_MORE_EXTERNAL_BATCH => Some(ClipboardMoreChoice::ToggleExternalBatch),
-            CMD_MORE_EXIT => Some(ClipboardMoreChoice::Exit),
+            CMD_MORE_CLEAR_ALL => Some(ClipboardContextChoice::ClearAll),
+            CMD_MORE_SETTINGS => Some(ClipboardContextChoice::OpenSettings),
+            CMD_MORE_MULTI_SELECT => Some(ClipboardContextChoice::ToggleMultiSelect),
+            CMD_MORE_EXTERNAL_BATCH => Some(ClipboardContextChoice::ToggleExternalBatch),
+            CMD_MORE_SCROLL_TOP => Some(ClipboardContextChoice::ScrollToTop),
+            CMD_MORE_EXIT => Some(ClipboardContextChoice::Exit),
             _ => None,
         }
     }
@@ -222,6 +237,8 @@ pub fn show_card_context_menu(
 
         sep();
         add(CMD_DELETE, tr(lang, "MenuDelete"));
+        sep();
+        add(CMD_CLEAR_ALL, tr(lang, "MenuClearAll"));
 
         let mut pt = POINT::default();
         let _ = GetCursorPos(&mut pt);
@@ -251,6 +268,7 @@ pub fn show_card_context_menu(
             CMD_CLEAR_TAG => Some(CardMenuChoice::ClearTag),
             CMD_NEW_TAG => Some(CardMenuChoice::CreateNewTag),
             CMD_DELETE => Some(CardMenuChoice::Delete),
+            CMD_CLEAR_ALL => Some(CardMenuChoice::ClearAll),
             n if n >= CMD_TAG_BASE => {
                 let idx = (n - CMD_TAG_BASE) as usize;
                 tags.get(idx).map(|t| CardMenuChoice::AssignTag(t.tag_name.clone()))

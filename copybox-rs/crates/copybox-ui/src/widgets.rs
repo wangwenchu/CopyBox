@@ -131,7 +131,6 @@ pub fn draw_window_chrome(
 fn action_tooltip(lang: &str, action: &UiAction) -> Option<String> {
     let key = match action {
         UiAction::ClearHistoryConfirm => "TipClearHistory",
-        UiAction::OpenClipboardMoreMenu => "MenuTooltip",
         UiAction::ToggleLanOverlay => "TipLanSync",
         UiAction::QuickToggleTheme | UiAction::SysToggleWinTheme => "TipToggleTheme",
         UiAction::TogglePinWindow => "TipPinWindow",

@@ -169,7 +169,7 @@ pub enum UiAction {
     ImportBackup,
     ClearHistoryConfirm,
     ClearAllRecordsConfirm,
-    OpenClipboardMoreMenu,
+    OpenClipboardContextMenu,
     ExitApp,
 
     // Overlays
