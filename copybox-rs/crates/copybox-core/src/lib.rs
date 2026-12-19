@@ -325,4 +325,45 @@ mod tests {
         srv.stop();
         let _ = fs::remove_dir_all(&dir);
     }
+
+    #[test]
+    fn test_search_ignores_image_summary_label() {
+        let dir = temp_dir("db_search_summary");
+        let db = DatabaseService::open(&dir).expect("open db");
+
+        let mut text = ClipboardItem {
+            item_type: "Text".to_string(),
+            content: "明信片内容".to_string(),
+            summary: "明信片内容".to_string(),
+            sha256: lan_crypto::sha256_hex(b"text-pian"),
+            ..Default::default()
+        };
+        db.insert_item(&mut text).unwrap();
+
+        let mut image = ClipboardItem {
+            item_type: "Image".to_string(),
+            content: "images\\summary-only.png".to_string(),
+            summary: "[截图/图片] 1920 × 1080 px".to_string(),
+            sha256: lan_crypto::sha256_hex(b"image-summary-only"),
+            ..Default::default()
+        };
+        db.insert_item(&mut image).unwrap();
+
+        let mut ocr_image = ClipboardItem {
+            item_type: "Image".to_string(),
+            content: "images\\ocr-hit.png".to_string(),
+            summary: "[截图/图片] 800 × 600 px".to_string(),
+            ocr_text: "照片里有字".to_string(),
+            sha256: lan_crypto::sha256_hex(b"image-ocr-hit"),
+            ..Default::default()
+        };
+        db.insert_item(&mut ocr_image).unwrap();
+
+        let found = db.get_recent_items("片", "all", 100).unwrap();
+        assert!(found.iter().any(|x| x.sha256 == text.sha256));
+        assert!(found.iter().any(|x| x.sha256 == ocr_image.sha256));
+        assert!(!found.iter().any(|x| x.sha256 == image.sha256));
+
+        let _ = fs::remove_dir_all(&dir);
+    }
 }

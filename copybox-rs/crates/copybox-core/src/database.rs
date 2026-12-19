@@ -89,7 +89,7 @@ impl DatabaseService {
         if has_search {
             let idx = bind_vals.len() + 1;
             conditions.push(format!(
-                "(Content LIKE ?{idx} OR Summary LIKE ?{idx} OR SourceApp LIKE ?{idx} OR CustomTag LIKE ?{idx} OR OcrText LIKE ?{idx})"
+                "(Content LIKE ?{idx} OR SourceApp LIKE ?{idx} OR CustomTag LIKE ?{idx} OR OcrText LIKE ?{idx} OR (LOWER(ItemType) <> 'image' AND Summary LIKE ?{idx}))"
             ));
             bind_vals.push(format!("%{trimmed_search}%"));
         }
