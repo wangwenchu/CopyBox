@@ -145,7 +145,13 @@ mod tests {
             Some(crate::state::UiAction::DragWindowHeader),
             "blank header area must be draggable"
         );
-        let hit_multi = st.hit_test(334.0, 65.0).map(|(_, z)| z.action.clone());
+        let hit_search = st.hit_test(180.0, 71.0).map(|(_, z)| z.action.clone());
+        assert_eq!(
+            hit_search,
+            Some(crate::state::UiAction::FocusFieldAt(FocusedField::Search)),
+            "clipboard search box must sit at the top of the sidebar"
+        );
+        let hit_multi = st.hit_test(334.0, 107.0).map(|(_, z)| z.action.clone());
         assert_eq!(
             hit_multi,
             Some(crate::state::UiAction::ToggleMultiSelectMode),
@@ -172,7 +178,7 @@ mod tests {
             render_sidebar(c, &mut st, 360.0, 720.0, None);
         })
         .unwrap();
-        let hit_top = st.hit_test(320.0, 90.0).map(|(_, z)| z.action.clone());
+        let hit_top = st.hit_test(320.0, 132.0).map(|(_, z)| z.action.clone());
         assert_eq!(
             hit_top,
             Some(crate::state::UiAction::ScrollListToTop),

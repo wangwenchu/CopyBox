@@ -3554,9 +3554,9 @@ unsafe extern "system" fn main_wnd_proc(
                     h.state.actions_scroll_y = (h.state.actions_scroll_y + step)
                         .clamp(0.0, h.state.actions_max_scroll);
                 } else if let Some((_, py)) = h.hover_pt {
-                    // Horizontal scroll pills row when wheeling over y in [88..118]
+                    // Horizontal scroll pills row when wheeling over the filter pills row
                     if h.is_sidebar()
-                        && (88.0..=120.0).contains(&py)
+                        && (96.0..=122.0).contains(&py)
                         && h.state.pills_max_scroll > 0.0
                     {
                         h.state.pills_scroll_x = (h.state.pills_scroll_x + step)
@@ -3609,7 +3609,10 @@ unsafe extern "system" fn main_wnd_proc(
                     return LRESULT(0);
                 }
 
-                if !h.is_sidebar() && ((ctrl && vk == VK_F.0) || (ctrl && vk == VK_K.0)) {
+                let can_focus_search = !h.is_sidebar()
+                    || (h.state.sidebar_view == SidebarView::Clipboard
+                        && h.state.overlay == ActiveOverlay::None);
+                if can_focus_search && ((ctrl && vk == VK_F.0) || (ctrl && vk == VK_K.0)) {
                     h.state.focused = FocusedField::Search;
                     h.invalidate();
                     return LRESULT(0);

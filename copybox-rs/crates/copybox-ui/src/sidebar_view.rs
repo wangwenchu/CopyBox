@@ -572,6 +572,37 @@ fn draw_sidebar_clipboard(
     let pad = 14.0;
     let mut y = area.y + 10.0;
 
+    // Slim full-width search capsule at the top of the clipboard page.
+    let search_h = 34.0;
+    let search_r = RectF::new(area.x + pad, y, (area.w - pad * 2.0).max(110.0), search_h);
+    let search_state = st.search_input.clone();
+    draw_text_input(
+        c,
+        st,
+        th,
+        search_r,
+        FocusedField::Search,
+        &search_state,
+        tr(&lang, "SidebarSearchPlaceholderFull"),
+        Some(IconKind::Search),
+        false,
+    );
+    if search_state.text.is_empty() {
+        c.draw_text(
+            "Ctrl+K",
+            RectF::new(search_r.x + search_r.w - 52.0, search_r.y, 42.0, search_h),
+            FontRole::Ui10,
+            th.text_tertiary,
+            TextAlign::Right,
+            true,
+        );
+    } else {
+        let clr_r = RectF::new(search_r.x + search_r.w - 26.0, search_r.y + 6.0, 16.0, 20.0);
+        let h = hover_pt.map(|(x, y)| clr_r.contains(x, y)).unwrap_or(false);
+        draw_icon_btn(c, st, th, clr_r, IconKind::Close, false, false, h, UiAction::ClearSearch);
+    }
+    y += search_h + 8.0;
+
     // Fixed prototype filters: 全部 / 文本 / 图片 / 代码 / 收藏.
     y += draw_sidebar_filter_pills(c, st, th, area, y, hover_pt) + 8.0;
 
