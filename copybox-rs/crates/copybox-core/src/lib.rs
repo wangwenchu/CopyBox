@@ -372,7 +372,6 @@ mod tests {
         let settings = AppSettings::default();
         assert!(settings.quick_directory.is_empty());
         assert!(settings.quick_directories.is_empty());
-        assert!(!settings.pin_window);
         assert!(!settings.custom_window_position);
         assert!(settings
             .normalized_action_module_order()

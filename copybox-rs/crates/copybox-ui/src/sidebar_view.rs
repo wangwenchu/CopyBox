@@ -67,7 +67,7 @@ pub fn render_sidebar(
     let nav_x = 10.0;
     let nav_y = 6.0;
     let nav_h = header_h - 12.0;
-    let nav_w = 68.0;
+    let nav_w = 62.0;
     let nav_gap = 2.0;
     let tabs = [
         (SidebarView::Clipboard, tr(&lang, "SidebarClipboard")),
@@ -152,11 +152,12 @@ pub fn render_sidebar(
             UiAction::TogglePinWindow,
         );
     } else {
-        // View-specific quick actions stay on the right of the nav.
+        // View-specific quick actions stay left of the global pin button.
         let bs = 26.0;
         let gap = 5.0;
         let btn_y = 9.0;
-        let last_r = RectF::new(dip_w - 16.0 - bs, btn_y, bs, bs);
+        let pin_r = RectF::new(dip_w - 16.0 - bs, btn_y, bs, bs);
+        let last_r = RectF::new(pin_r.x - gap - bs, btn_y, bs, bs);
         if st.sidebar_view == SidebarView::Clipboard {
             let more_r = last_r;
             let add_r = RectF::new(more_r.x - gap - bs, btn_y, bs, bs);
@@ -219,6 +220,17 @@ pub fn render_sidebar(
                 UiAction::OpenAddActionOverlay,
             );
         }
+        draw_icon_btn(
+            c,
+            st,
+            &th,
+            pin_r,
+            IconKind::Pin,
+            st.is_pinned,
+            false,
+            hover_pt.map(|(x, y)| pin_r.contains(x, y)).unwrap_or(false),
+            UiAction::TogglePinWindow,
+        );
     }
 
     // Footer (30px)
@@ -1627,17 +1639,6 @@ pub fn draw_settings_content(
             ),
         ],
         hover_in,
-    );
-    y += 34.0;
-    draw_toggle_row(
-        c,
-        st,
-        th,
-        RectF::new(area.x + pad, y, w, 28.0),
-        tr(&lang, "PinSettingTitle"),
-        s.pin_window,
-        hover_in,
-        UiAction::TogglePinWindow,
     );
     y += 34.0;
 

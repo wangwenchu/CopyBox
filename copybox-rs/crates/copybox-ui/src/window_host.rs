@@ -1709,9 +1709,6 @@ impl WindowHost {
             }
             UiAction::TogglePinWindow => {
                 self.state.is_pinned = !self.state.is_pinned;
-                let pinned = self.state.is_pinned;
-                self.state.settings_mgr.settings.pin_window = pinned;
-                let _ = self.state.settings_mgr.save();
             }
             UiAction::ToggleLanOverlay => self.toggle_lan_server(),
             UiAction::QuickToggleTheme => {

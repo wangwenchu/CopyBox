@@ -300,7 +300,6 @@ impl AppState {
         }
         let blacklist = settings_mgr.settings.custom_privacy_blacklist.clone();
         let max_save_days = settings_mgr.settings.max_save_days.to_string();
-        let pin_window = settings_mgr.settings.pin_window;
 
         let mut st = Self {
             settings_mgr,
@@ -325,7 +324,7 @@ impl AppState {
             settings_category: 0,
             overlay: ActiveOverlay::None,
             focused: FocusedField::None,
-            is_pinned: pin_window,
+            is_pinned: false,
             search_input: TextFieldState::new(""),
             scratchpad_input: TextFieldState::new(scratch),
             quick_dir_inputs: quick_dirs.into_iter().map(TextFieldState::new).collect(),
