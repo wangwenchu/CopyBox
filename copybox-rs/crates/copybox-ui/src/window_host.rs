@@ -279,6 +279,8 @@ const TIMER_IDLE_TRIM: usize = 5;
 const TIMER_CLICK_OUTSIDE: usize = 6;
 const TIMER_HOVER_PREVIEW: usize = 7;
 const TIMER_RETENTION_PRUNE: usize = 8;
+const TIMER_PREVIEW_HOVER: usize = 4;
+const PREVIEW_LEAVE_GRACE_MS: u128 = 220;
 
 const SIDEBAR_DIP_W: f32 = 360.0;
 const CENTERED_DIP_W: f32 = 860.0;
@@ -357,6 +359,7 @@ struct WindowHost {
     preview_popup: PreviewPopup,
     pending_preview_card_id: Option<i64>,
     pending_preview_idx: Option<usize>,
+    preview_leave_at: Option<Instant>,
     lan_queue: Arc<Mutex<Vec<LanEvent>>>,
     hw_snap: Arc<Mutex<HwSnapshot>>,
 }
@@ -751,13 +754,74 @@ impl WindowHost {
         }
     }
 
-    fn cancel_hover_preview(&mut self) {
+    fn clear_pending_hover_preview(&mut self) {
         unsafe {
             let _ = KillTimer(self.hwnd, TIMER_HOVER_PREVIEW);
         }
         self.pending_preview_card_id = None;
         self.pending_preview_idx = None;
+    }
+
+    fn cancel_hover_preview(&mut self) {
+        self.clear_pending_hover_preview();
+        unsafe {
+            let _ = KillTimer(self.hwnd, TIMER_PREVIEW_HOVER);
+        }
+        self.preview_leave_at = None;
         self.preview_popup.hide();
+    }
+
+    fn point_over_preview_popup(&self, x: i32, y: i32) -> bool {
+        if !self.preview_popup.is_visible() {
+            return false;
+        }
+        let pad = (12.0 * self.dpi_scale).round().max(10.0) as i32;
+        self.preview_popup.contains_point_padded(x, y, pad)
+    }
+
+    fn should_keep_preview_on_leave(&self) -> bool {
+        if !self.preview_popup.is_visible() {
+            return false;
+        }
+        if let Some(pt) = get_cursor_pos() {
+            if let Some(wr) = get_window_rect(self.hwnd) {
+                let inside_window =
+                    pt.x >= wr.left && pt.x <= wr.right && pt.y >= wr.top && pt.y <= wr.bottom;
+                if inside_window {
+                    return false;
+                }
+            }
+            if self.point_over_preview_popup(pt.x, pt.y) {
+                return true;
+            }
+        }
+        self.preview_leave_at
+            .map(|t| t.elapsed().as_millis() < PREVIEW_LEAVE_GRACE_MS)
+            .unwrap_or(false)
+    }
+
+    fn poll_preview_hover(&mut self) {
+        if !self.preview_popup.is_visible() {
+            return;
+        }
+        let Some(pt) = get_cursor_pos() else {
+            return;
+        };
+        if self.point_over_preview_popup(pt.x, pt.y) {
+            self.preview_leave_at = None;
+            return;
+        }
+        let over_window = get_window_rect(self.hwnd)
+            .map(|wr| pt.x >= wr.left && pt.x <= wr.right && pt.y >= wr.top && pt.y <= wr.bottom)
+            .unwrap_or(false);
+        if over_window {
+            self.preview_leave_at = None;
+            return;
+        }
+        match self.preview_leave_at {
+            Some(t) if t.elapsed().as_millis() < PREVIEW_LEAVE_GRACE_MS => {}
+            _ => self.cancel_hover_preview(),
+        }
     }
 
     fn can_show_hover_preview(&self) -> bool {
@@ -777,9 +841,13 @@ impl WindowHost {
             return;
         }
         let (Some(idx), Some(_rect)) = (self.state.hovered_card_idx, self.state.hovered_card_rect) else {
+            if self.preview_popup.is_visible() && self.should_keep_preview_on_leave() {
+                return;
+            }
             self.cancel_hover_preview();
             return;
         };
+        self.preview_leave_at = None;
         let Some(card_id) = self.state.cards.get(idx).map(|c| c.id) else {
             self.cancel_hover_preview();
             return;
@@ -845,6 +913,12 @@ impl WindowHost {
             &mon,
             self.dpi_scale,
         );
+        if self.preview_popup.is_visible() {
+            self.preview_leave_at = None;
+            unsafe {
+                let _ = SetTimer(self.hwnd, TIMER_PREVIEW_HOVER, 50, None);
+            }
+        }
     }
 
     fn install_outside_mouse_hook(&mut self) {
@@ -1158,7 +1232,7 @@ impl WindowHost {
         }
         if let (Some(pt), Some(wr)) = (get_cursor_pos(), get_window_rect(self.hwnd)) {
             let inside = pt.x >= wr.left && pt.x <= wr.right && pt.y >= wr.top && pt.y <= wr.bottom;
-            if !inside {
+            if !inside && !self.point_over_preview_popup(pt.x, pt.y) {
                 self.hide_window(true);
             }
         }
@@ -1236,9 +1310,11 @@ impl WindowHost {
             return;
         }
         if let Some(wr) = get_window_rect(self.hwnd) {
-            let inside = pt.x >= wr.left && pt.x <= wr.right && pt.y >= wr.top && pt.y <= wr.bottom;
-            if inside {
-                self.mouse_entered_after_show = true;
+            let inside_window = pt.x >= wr.left && pt.x <= wr.right && pt.y >= wr.top && pt.y <= wr.bottom;
+            if inside_window || self.point_over_preview_popup(pt.x, pt.y) {
+                if inside_window {
+                    self.mouse_entered_after_show = true;
+                }
                 self.outside_hover_ticks = 0;
             } else {
                 let x_outside = if self.active_dock_left {
@@ -3018,6 +3094,7 @@ unsafe extern "system" fn main_wnd_proc(
                         }
                     }
                     TIMER_CLICK_OUTSIDE => h.poll_click_outside(),
+                    TIMER_PREVIEW_HOVER => h.poll_preview_hover(),
                     TIMER_HOVER_PREVIEW => h.show_pending_hover_preview(),
                     TIMER_RETENTION_PRUNE => h.prune_expired_now(false),
                     _ => {}
@@ -3063,6 +3140,7 @@ unsafe extern "system" fn main_wnd_proc(
                 let dip_x = raw_x as f32 / h.dpi_scale;
                 let dip_y = raw_y as f32 / h.dpi_scale;
                 h.hover_pt = Some((dip_x, dip_y));
+                h.preview_leave_at = None;
 
                 if !h.tracking_mouse {
                     let mut tme = TRACKMOUSEEVENT {
@@ -3126,7 +3204,12 @@ unsafe extern "system" fn main_wnd_proc(
             if let Some(h) = get_host(hwnd) {
                 h.tracking_mouse = false;
                 h.hover_pt = None;
-                h.cancel_hover_preview();
+                if h.preview_popup.is_visible() {
+                    h.clear_pending_hover_preview();
+                    h.preview_leave_at = Some(Instant::now());
+                } else {
+                    h.cancel_hover_preview();
+                }
                 h.invalidate();
             }
             LRESULT(0)
@@ -3715,6 +3798,7 @@ unsafe extern "system" fn main_wnd_proc(
                 let _ = KillTimer(hwnd, TIMER_IDLE_TRIM);
                 let _ = KillTimer(hwnd, TIMER_CLICK_OUTSIDE);
                 let _ = KillTimer(hwnd, TIMER_HOVER_PREVIEW);
+                let _ = KillTimer(hwnd, TIMER_PREVIEW_HOVER);
                 let _ = KillTimer(hwnd, TIMER_RETENTION_PRUNE);
                 stop_vsync_anim_pacer();
                 h.uninstall_outside_mouse_hook();
@@ -3872,6 +3956,7 @@ pub fn run_app(
             preview_popup: PreviewPopup::new(),
             pending_preview_card_id: None,
             pending_preview_idx: None,
+            preview_leave_at: None,
             lan_queue: Arc::new(Mutex::new(Vec::new())),
             hw_snap: Arc::new(Mutex::new(HwSnapshot::default())),
         });

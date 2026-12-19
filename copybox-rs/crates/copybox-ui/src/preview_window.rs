@@ -38,6 +38,7 @@ pub struct PreviewPopup {
     thumbs: ThumbCache,
     visible: bool,
     shown_card_id: Option<i64>,
+    rect: Option<RECT>,
 }
 
 impl PreviewPopup {
@@ -48,11 +49,26 @@ impl PreviewPopup {
             thumbs: ThumbCache::new(),
             visible: false,
             shown_card_id: None,
+            rect: None,
         }
     }
 
     pub fn is_visible(&self) -> bool {
         self.visible
+    }
+
+    pub fn contains_point_padded(&self, x: i32, y: i32, pad: i32) -> bool {
+        if !self.visible {
+            return false;
+        }
+        self.rect
+            .map(|r| {
+                x >= r.left - pad
+                    && x <= r.right + pad
+                    && y >= r.top - pad
+                    && y <= r.bottom + pad
+            })
+            .unwrap_or(false)
     }
 
     pub fn shown_card_id(&self) -> Option<i64> {
@@ -203,6 +219,12 @@ impl PreviewPopup {
                 SWP_NOACTIVATE,
             );
         }
+        self.rect = Some(RECT {
+            left: popup_x,
+            top: popup_y,
+            right: popup_x + px_w,
+            bottom: popup_y + px_h,
+        });
 
         let _ = surf.render_and_present(hwnd, gfx, &mut self.thumbs, dpi_scale, |canvas| {
             render_preview_card(canvas, &th, lang, item, is_masked, dip_w, dip_h);
@@ -226,6 +248,7 @@ impl PreviewPopup {
         }
         self.visible = false;
         self.shown_card_id = None;
+        self.rect = None;
     }
 
     pub fn destroy(&mut self) {
@@ -727,4 +750,28 @@ pub fn render_preview_card(
         1.0,
         th.accent.with_alpha_override(115),
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn preview_popup_hit_test_respects_padding_and_visibility() {
+        let mut popup = PreviewPopup::new();
+        popup.rect = Some(RECT {
+            left: 100,
+            top: 100,
+            right: 300,
+            bottom: 250,
+        });
+        popup.visible = true;
+        assert!(popup.contains_point_padded(100, 100, 0));
+        assert!(popup.contains_point_padded(300, 250, 0));
+        assert!(!popup.contains_point_padded(90, 100, 0));
+        assert!(popup.contains_point_padded(90, 100, 12));
+        assert!(popup.contains_point_padded(312, 262, 12));
+        popup.visible = false;
+        assert!(!popup.contains_point_padded(200, 180, 12));
+    }
 }
