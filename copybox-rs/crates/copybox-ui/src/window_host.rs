@@ -37,7 +37,7 @@ use copybox_win::paste::{
 use copybox_win::sound::{play_copy_cue, play_pop_cue};
 use copybox_win::sys_ctrl::{
     execute_custom_action, get_best_lan_ip, get_master_volume, get_screen_brightness,
-    open_url_or_uri, set_screen_brightness, set_start_with_windows,
+    open_url_or_uri, run_bat_script, set_screen_brightness, set_start_with_windows,
     toggle_master_mute, toggle_mic_mute, toggle_windows_theme,
 };
 use copybox_win::tray::{
@@ -1754,6 +1754,9 @@ impl WindowHost {
                     self.finish_quick_dir_edit();
                 }
                 self.state.sidebar_view = view;
+                if view == SidebarView::Actions {
+                    self.state.refresh_bat_scripts();
+                }
                 self.state.focused = FocusedField::None;
                 if view == SidebarView::Clipboard {
                     self.state.list_scroll_y = 0.0;
@@ -2262,6 +2265,24 @@ impl WindowHost {
             }
             UiAction::FinishEditQuickDir => {
                 self.finish_quick_dir_edit();
+            }
+            UiAction::BrowseBatScriptDir => {
+                self.in_modal_dialog = true;
+                let picked = pick_folder(self.hwnd);
+                self.in_modal_dialog = false;
+                if let Some(folder) = picked {
+                    self.state.settings_mgr.settings.bat_script_directory =
+                        folder.to_string_lossy().into_owned();
+                    let _ = self.state.settings_mgr.save();
+                    self.state.refresh_bat_scripts();
+                    self.state.set_toast(tr(&lang, "BatScriptsToastPicked"));
+                }
+            }
+            UiAction::RefreshBatScripts => {
+                self.state.refresh_bat_scripts();
+            }
+            UiAction::RunBatScript(_) => {
+                // Single click is a no-op; scripts execute on double click.
             }
             UiAction::DeleteQuickDir(idx) => {
                 if idx < self.state.settings_mgr.settings.quick_directories.len() {
@@ -3467,6 +3488,15 @@ unsafe extern "system" fn main_wnd_proc(
                                 h.copy_item(&item, false);
                             }
                         }
+                    } else if let UiAction::RunBatScript(path) = zone.action.clone() {
+                        let lang = h.state.lang().to_string();
+                        if run_bat_script(Path::new(&path)) {
+                            let name = copybox_core::bat_scripts::bat_script_display_name(&path);
+                            h.state.set_toast(tr_fmt1(&lang, "BatScriptToastStarted", &name));
+                        } else {
+                            h.state.set_toast(tr(&lang, "BatScriptRunFailed"));
+                        }
+                        h.invalidate();
                     }
                 }
             }

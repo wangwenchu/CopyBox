@@ -1,5 +1,6 @@
 pub const APP_VERSION: &str = "4.1.0";
 
+pub mod bat_scripts;
 pub mod card_meta;
 pub mod database;
 pub mod i18n;
@@ -374,9 +375,41 @@ mod tests {
         assert!(settings.quick_directories.is_empty());
         assert!(settings.quick_directory_aliases.is_empty());
         assert!(!settings.custom_window_position);
+        assert!(settings.bat_script_directory.is_empty());
         assert!(settings
             .normalized_action_module_order()
             .iter()
             .any(|m| m == ACTION_MODULE_QUICK_DIR));
+        assert!(settings
+            .normalized_action_module_order()
+            .iter()
+            .any(|m| m == crate::models::ACTION_MODULE_BAT_SCRIPTS));
+    }
+
+    #[test]
+    fn test_scan_bat_scripts_filters_sorts_and_names() {
+        let dir = temp_dir("bat_scripts");
+        fs::write(dir.join("zeta.cmd"), "@echo off\r\n").unwrap();
+        fs::write(dir.join("Alpha.BAT"), "@echo off\r\n").unwrap();
+        fs::write(dir.join("middle.bat"), "@echo off\r\n").unwrap();
+        fs::write(dir.join("notes.txt"), "not a script").unwrap();
+        fs::create_dir_all(dir.join("folder.bat")).unwrap();
+
+        let scripts = bat_scripts::scan_bat_scripts(&dir.to_string_lossy());
+        let names: Vec<String> = scripts
+            .iter()
+            .map(|p| bat_scripts::bat_script_display_name(p))
+            .collect();
+        assert_eq!(names, vec!["Alpha.BAT", "middle.bat", "zeta.cmd"]);
+        assert!(scripts.iter().all(|p| Path::new(p).is_file()));
+        assert!(bat_scripts::scan_bat_scripts("").is_empty());
+        assert!(bat_scripts::scan_bat_scripts("   ").is_empty());
+        assert!(bat_scripts::scan_bat_scripts("Z:\\copybox_missing_dir_xyz").is_empty());
+        assert_eq!(
+            bat_scripts::bat_script_display_name(r"D:\Work\Scripts\deploy.bat"),
+            "deploy.bat"
+        );
+
+        let _ = fs::remove_dir_all(&dir);
     }
 }

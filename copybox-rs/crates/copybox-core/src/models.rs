@@ -11,7 +11,8 @@ pub const ACTION_MODULE_HARDWARE: &str = "hardware";
 pub const ACTION_MODULE_CUSTOM_ACTIONS: &str = "actions";
 pub const ACTION_MODULE_COMMON_TEXTS: &str = "common_texts";
 pub const ACTION_MODULE_QUICK_DIR: &str = "quick_dir";
-pub const DEFAULT_ACTION_MODULE_ORDER: [&str; 7] = [
+pub const ACTION_MODULE_BAT_SCRIPTS: &str = "bat_scripts";
+pub const DEFAULT_ACTION_MODULE_ORDER: [&str; 8] = [
     ACTION_MODULE_MEDIA,
     ACTION_MODULE_SCRATCHPAD,
     ACTION_MODULE_QUICK_DIR,
@@ -19,6 +20,7 @@ pub const DEFAULT_ACTION_MODULE_ORDER: [&str; 7] = [
     ACTION_MODULE_HARDWARE,
     ACTION_MODULE_CUSTOM_ACTIONS,
     ACTION_MODULE_COMMON_TEXTS,
+    ACTION_MODULE_BAT_SCRIPTS,
 ];
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -73,6 +75,7 @@ pub struct AppSettings {
     pub quick_directory: String,
     pub quick_directories: Vec<String>,
     pub quick_directory_aliases: Vec<String>,
+    pub bat_script_directory: String,
 
     pub custom_actions: Vec<CustomActionItem>,
     pub common_texts: Vec<CommonTextItem>,
@@ -125,6 +128,7 @@ impl Default for AppSettings {
             quick_directory: String::new(),
             quick_directories: Vec::new(),
             quick_directory_aliases: Vec::new(),
+            bat_script_directory: String::new(),
             custom_actions: vec![
                 CustomActionItem {
                     id: "screenclip".to_string(),

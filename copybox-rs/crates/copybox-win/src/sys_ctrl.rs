@@ -2,7 +2,9 @@ use std::collections::HashSet;
 use std::ffi::c_void;
 use std::mem::size_of;
 use std::net::UdpSocket;
+use std::os::windows::process::CommandExt;
 use std::path::Path;
+use std::process::Command;
 use std::ptr;
 
 use copybox_core::models::CustomActionItem;
@@ -264,6 +266,21 @@ pub fn execute_custom_action(action: &CustomActionItem) -> bool {
         );
     }
     false
+}
+
+pub fn run_bat_script(script_path: &Path) -> bool {
+    let Some(dir) = script_path.parent() else {
+        return false;
+    };
+    let script = script_path.to_string_lossy();
+    // `cmd /C ""C:\path with spaces\script.bat""` keeps quoted paths intact.
+    let cmd_line = format!("/C \"\"{script}\"\"");
+    Command::new("cmd.exe")
+        .raw_arg(cmd_line)
+        .current_dir(dir)
+        .creation_flags(0x00000010) // CREATE_NEW_CONSOLE: show script output in its own console window
+        .spawn()
+        .is_ok()
 }
 
 fn split_command_args(raw: &str) -> (String, String) {

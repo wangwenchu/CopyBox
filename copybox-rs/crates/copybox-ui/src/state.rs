@@ -120,6 +120,9 @@ pub enum UiAction {
     DeleteQuickDir(usize),
     BeginEditQuickDir,
     FinishEditQuickDir,
+    RunBatScript(String),
+    BrowseBatScriptDir,
+    RefreshBatScripts,
     RunCustomAction(usize),
     DeleteCustomAction(usize),
     OpenAddActionOverlay,
@@ -231,6 +234,7 @@ pub struct AppState {
     pub quick_dir_inputs: Vec<TextFieldState>,
     pub quick_dir_alias_inputs: Vec<TextFieldState>,
     pub quick_dir_editing: bool,
+    pub bat_scripts: Vec<String>,
     pub scratchpad_expanded: bool,
     pub blacklist_input: TextFieldState,
     pub max_save_days_input: TextFieldState,
@@ -337,6 +341,7 @@ impl AppState {
             quick_dir_inputs: quick_dirs.into_iter().map(TextFieldState::new).collect(),
             quick_dir_alias_inputs: quick_aliases.into_iter().map(TextFieldState::new).collect(),
             quick_dir_editing: false,
+            bat_scripts: Vec::new(),
             scratchpad_expanded: scratch_expanded,
             blacklist_input: TextFieldState::new(blacklist),
             max_save_days_input: TextFieldState::new(max_save_days),
@@ -386,7 +391,14 @@ impl AppState {
     pub fn reload_all(&mut self) {
         self.custom_tags = self.db.get_custom_tags().unwrap_or_default();
         self.refresh_cards();
+        self.refresh_bat_scripts();
         self.stats = self.db.get_stats();
+    }
+
+    pub fn refresh_bat_scripts(&mut self) {
+        self.bat_scripts = copybox_core::bat_scripts::scan_bat_scripts(
+            &self.settings_mgr.settings.bat_script_directory,
+        );
     }
 
     pub fn refresh_cards(&mut self) {

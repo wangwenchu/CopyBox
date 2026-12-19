@@ -318,6 +318,82 @@ mod tests {
         st.quick_dir_alias_inputs.truncate(1);
         st.quick_dir_editing = false;
 
+        // 3b. BAT script module: lists only .bat/.cmd file names and exposes double-click targets
+        let bat_dir = tmp_dir.join("bat_scripts_ui");
+        std::fs::create_dir_all(&bat_dir).unwrap();
+        std::fs::write(bat_dir.join("zeta.cmd"), "@echo off\r\n").unwrap();
+        std::fs::write(bat_dir.join("alpha.bat"), "@echo off\r\n").unwrap();
+        std::fs::write(bat_dir.join("readme.txt"), "ignored").unwrap();
+        std::fs::create_dir_all(bat_dir.join("nested.bat")).unwrap();
+        st.settings_mgr.settings.bat_script_directory = bat_dir.to_string_lossy().into_owned();
+        st.refresh_bat_scripts();
+        assert_eq!(
+            st.bat_scripts.len(),
+            2,
+            "bat module must list only .bat/.cmd files, excluding txt files and directories"
+        );
+        let hidden_before = st.settings_mgr.settings.hidden_action_modules.clone();
+        st.settings_mgr.settings.hidden_action_modules =
+            copybox_core::models::DEFAULT_ACTION_MODULE_ORDER
+                .iter()
+                .filter(|m| **m != copybox_core::models::ACTION_MODULE_BAT_SCRIPTS)
+                .map(|m| m.to_string())
+                .collect();
+        st.actions_scroll_y = 0.0;
+        st.sidebar_view = SidebarView::Actions;
+        gfx.render_offscreen_png(
+            360,
+            720,
+            1.5,
+            &out_dir.join("sidebar_actions_bat.png"),
+            |c| {
+                render_sidebar(c, &mut st, 360.0, 720.0, None);
+            },
+        )
+        .unwrap();
+        let bat_zones: Vec<_> = st
+            .hit_zones
+            .iter()
+            .filter(|z| matches!(z.action, UiAction::RunBatScript(_)))
+            .collect();
+        assert_eq!(
+            bat_zones.len(),
+            2,
+            "each .bat/.cmd script must expose a run hit zone"
+        );
+        let bat_names: Vec<String> = bat_zones
+            .iter()
+            .map(|z| match &z.action {
+                UiAction::RunBatScript(p) => {
+                    copybox_core::bat_scripts::bat_script_display_name(p)
+                }
+                _ => String::new(),
+            })
+            .collect();
+        assert_eq!(
+            bat_names,
+            vec!["alpha.bat", "zeta.cmd"],
+            "bat script rows must be sorted and display only the script file name"
+        );
+        check_zone(
+            &st,
+            bat_zones[0].action.clone(),
+            "bat script row must be clickable",
+        );
+        check_zone(
+            &st,
+            UiAction::BrowseBatScriptDir,
+            "bat script folder button must be clickable",
+        );
+        check_zone(
+            &st,
+            UiAction::RefreshBatScripts,
+            "bat script refresh button must be clickable",
+        );
+        st.settings_mgr.settings.hidden_action_modules = hidden_before;
+        st.settings_mgr.settings.bat_script_directory.clear();
+        st.refresh_bat_scripts();
+
         // 4. Sidebar Settings Dark (top nav stays clickable after scrolling settings)
         st.sidebar_view = SidebarView::Settings;
         st.settings_scroll_y = 180.0;
@@ -398,8 +474,8 @@ mod tests {
             .iter()
             .filter(|z| matches!(z.action, UiAction::MoveActionsModule(_, _)))
             .collect();
-        assert_eq!(toggle_zones.len(), 7, "all 7 module rows must be rendered");
-        assert_eq!(move_zones.len(), 14, "every module row must expose up/down buttons");
+        assert_eq!(toggle_zones.len(), 8, "all 8 module rows must be rendered");
+        assert_eq!(move_zones.len(), 16, "every module row must expose up/down buttons");
         for z in toggle_zones.iter().chain(move_zones.iter()) {
             assert!(
                 z.rect.y >= panel_rect.y
@@ -607,6 +683,7 @@ mod tests {
             "sidebar_actions.png",
             "sidebar_actions_edit.png",
             "sidebar_actions_modules.png",
+            "sidebar_actions_bat.png",
             "sidebar_settings.png",
             "sidebar_settings_v41.png",
             "sidebar_multiselect.png",

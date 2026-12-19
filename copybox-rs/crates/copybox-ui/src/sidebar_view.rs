@@ -1,9 +1,9 @@
 use copybox_core::i18n::{tr, tr_fmt1, tr_fmt2, tr_fmt3};
 use copybox_core::sensitive::inspect_and_mask;
 use copybox_core::models::{
-    ClipboardItem, ACTION_MODULE_COMMON_TEXTS, ACTION_MODULE_CUSTOM_ACTIONS,
-    ACTION_MODULE_HARDWARE, ACTION_MODULE_MEDIA, ACTION_MODULE_QUICK_DIR,
-    ACTION_MODULE_SCRATCHPAD, ACTION_MODULE_SYSTEM,
+    ClipboardItem, ACTION_MODULE_BAT_SCRIPTS, ACTION_MODULE_COMMON_TEXTS,
+    ACTION_MODULE_CUSTOM_ACTIONS, ACTION_MODULE_HARDWARE, ACTION_MODULE_MEDIA,
+    ACTION_MODULE_QUICK_DIR, ACTION_MODULE_SCRATCHPAD, ACTION_MODULE_SYSTEM,
 };
 use copybox_core::theme::Rgba;
 
@@ -1488,7 +1488,95 @@ fn draw_sidebar_actions(
             y += 46.0;
         }
     }
+    }
 
+    // Module: BAT scripts (shows only script names; double-click executes)
+    if module_id == ACTION_MODULE_BAT_SCRIPTS
+        && st.settings_mgr.settings.action_module_visible(ACTION_MODULE_BAT_SCRIPTS)
+    {
+        y += 8.0;
+        c.draw_text(
+            tr(&lang, "BatScriptsTitle"),
+            RectF::new(area.x + pad + 2.0, y, w - 138.0, 24.0),
+            FontRole::Ui105,
+            th.text_secondary,
+            TextAlign::Left,
+            true,
+        );
+        let refresh_r = RectF::new(area.x + pad + w - 122.0, y, 56.0, 24.0);
+        draw_pill_btn(
+            c,
+            st,
+            th,
+            refresh_r,
+            tr(&lang, "BatScriptsRefresh"),
+            false,
+            false,
+            false,
+            hover_pt.map(|(x, y)| refresh_r.contains(x, y)).unwrap_or(false),
+            UiAction::RefreshBatScripts,
+        );
+        let folder_r = RectF::new(area.x + pad + w - 62.0, y, 62.0, 24.0);
+        draw_pill_btn(
+            c,
+            st,
+            th,
+            folder_r,
+            tr(&lang, "BatScriptsFolder"),
+            false,
+            false,
+            false,
+            hover_pt.map(|(x, y)| folder_r.contains(x, y)).unwrap_or(false),
+            UiAction::BrowseBatScriptDir,
+        );
+        y += 30.0;
+
+        let dir_set = !st.settings_mgr.settings.bat_script_directory.trim().is_empty();
+        if !dir_set {
+            c.draw_text(
+                tr(&lang, "BatScriptsNoDir"),
+                RectF::new(area.x + pad + 2.0, y, w - 4.0, 32.0),
+                FontRole::Ui10,
+                th.text_secondary,
+                TextAlign::Left,
+                false,
+            );
+            y += 36.0;
+        } else if st.bat_scripts.is_empty() {
+            c.draw_text(
+                tr(&lang, "BatScriptsEmpty"),
+                RectF::new(area.x + pad + 2.0, y, w - 4.0, 32.0),
+                FontRole::Ui10,
+                th.text_secondary,
+                TextAlign::Left,
+                false,
+            );
+            y += 36.0;
+        } else {
+            let scripts = st.bat_scripts.clone();
+            for path in &scripts {
+                let row_r = RectF::new(area.x + pad, y, w, 34.0);
+                if row_r.y > area.y + area.h {
+                    break;
+                }
+                let hov = hover_pt.map(|(x, y)| row_r.contains(x, y)).unwrap_or(false);
+                c.fill_rounded(row_r, 10.0, if hov { th.card_hover } else { th.card_bg });
+                c.stroke_rounded(row_r.inset(0.5), 10.0, 1.0, th.border);
+                let name = copybox_core::bat_scripts::bat_script_display_name(path);
+                let label = ellipsize(c, &name, row_r.w - 24.0, FontRole::Ui115);
+                c.draw_text(
+                    &label,
+                    RectF::new(row_r.x + 12.0, row_r.y, row_r.w - 24.0, row_r.h),
+                    FontRole::Ui115,
+                    th.text_primary,
+                    TextAlign::Left,
+                    true,
+                );
+                st.push_hit(row_r, UiAction::RunBatScript(path.clone()), true);
+                y += 38.0;
+            }
+        }
+        y += 8.0;
     }
     }
 
@@ -2725,6 +2813,9 @@ pub fn draw_active_overlay(
                         }
                         ACTION_MODULE_CUSTOM_ACTIONS => {
                             (tr(&lang, "ActionModuleCustomActions"), ACTION_MODULE_CUSTOM_ACTIONS)
+                        }
+                        ACTION_MODULE_BAT_SCRIPTS => {
+                            (tr(&lang, "ActionModuleBatScripts"), ACTION_MODULE_BAT_SCRIPTS)
                         }
                         _ => (tr(&lang, "ActionModuleCommonTexts"), ACTION_MODULE_COMMON_TEXTS),
                     };
