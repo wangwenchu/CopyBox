@@ -141,6 +141,18 @@ mod tests {
             Some(crate::state::UiAction::OpenClipboardMoreMenu),
             "titlebar More button must open the clipboard menu"
         );
+        let hit_drag = st.hit_test(240.0, 22.0).map(|(_, z)| z.action.clone());
+        assert_eq!(
+            hit_drag,
+            Some(crate::state::UiAction::DragWindowHeader),
+            "blank header area must be draggable"
+        );
+        let hit_multi = st.hit_test(334.0, 105.0).map(|(_, z)| z.action.clone());
+        assert_eq!(
+            hit_multi,
+            Some(crate::state::UiAction::ToggleMultiSelectMode),
+            "batch-select button must sit at the far right of the favorites row"
+        );
         st.sidebar_view = SidebarView::Settings;
         st.overlay = ActiveOverlay::CenteredSettings;
         st.list_scroll_y = 88.0;

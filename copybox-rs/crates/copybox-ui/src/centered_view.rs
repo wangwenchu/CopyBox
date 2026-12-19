@@ -228,13 +228,12 @@ pub fn render_centered(
         th.border,
     );
 
-    // Compact functional toolbar for filters and batch actions.
+    // Compact functional toolbar for clear and external batch actions.
     let mut y = head_y + center_head_h + 10.0;
     let btn_w = 28.0;
     let btn_gap = 5.0;
     let ext_r = RectF::new(dip_w - pad - btn_w, y, btn_w, 28.0);
-    let multi_r = RectF::new(ext_r.x - btn_gap - btn_w, y, btn_w, 28.0);
-    let clear_r = RectF::new(multi_r.x - btn_gap - btn_w, y, btn_w, 28.0);
+    let clear_r = RectF::new(ext_r.x - btn_gap - btn_w, y, btn_w, 28.0);
 
     draw_icon_btn(
         c,
@@ -246,18 +245,6 @@ pub fn render_centered(
         true,
         hover_pt.map(|(x, y)| clear_r.contains(x, y)).unwrap_or(false),
         UiAction::ClearHistoryConfirm,
-    );
-    let multi_active = st.multi_select_mode || !st.selected_card_ids.is_empty();
-    draw_icon_btn(
-        c,
-        st,
-        &th,
-        multi_r,
-        IconKind::CheckSquare,
-        multi_active,
-        false,
-        hover_pt.map(|(x, y)| multi_r.contains(x, y)).unwrap_or(false),
-        UiAction::ToggleMultiSelectMode,
     );
     draw_icon_btn(
         c,

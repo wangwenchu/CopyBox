@@ -353,6 +353,7 @@ struct WindowHost {
 
     slide_anim: Option<SlideAnim>,
     active_dock_left: bool,
+    manual_position: Option<(i32, i32)>,
     preview_popup: PreviewPopup,
     pending_preview_card_id: Option<i64>,
     pending_preview_idx: Option<usize>,
@@ -699,14 +700,23 @@ impl WindowHost {
                 self.active_dock_left = false;
             }
             let is_left = self.active_dock_left;
-            let target_x = if is_left { wr.left } else { wr.right - w };
+            let mut target_x = if is_left { wr.left } else { wr.right - w };
+            let mut target_y = y;
+            if let Some((mx, my)) = self.manual_position {
+                target_x = mx;
+                target_y = my;
+            }
             let off_x = if is_left { wr.left - w } else { wr.right };
-            (mon, off_x, target_x, y, w, h)
+            (mon, off_x, target_x, target_y, w, h)
         } else {
             let w = (CENTERED_DIP_W * self.dpi_scale).round() as i32;
             let h = (CENTERED_DIP_H * self.dpi_scale).round() as i32;
-            let x = wr.left + ((wr.right - wr.left) - w) / 2;
-            let y = wr.top + ((wr.bottom - wr.top) - h) / 2;
+            let mut x = wr.left + ((wr.right - wr.left) - w) / 2;
+            let mut y = wr.top + ((wr.bottom - wr.top) - h) / 2;
+            if let Some((mx, my)) = self.manual_position {
+                x = mx;
+                y = my;
+            }
             (mon, x, x, y, w, h)
         }
     }
@@ -719,6 +729,25 @@ impl WindowHost {
                 let _ = SetWindowPos(self.hwnd, HWND_TOPMOST, tx, y, w, h, SWP_NOACTIVATE);
             }
             self.invalidate();
+        }
+    }
+
+    fn clear_manual_position(&mut self) {
+        if self.manual_position.take().is_none() {
+            return;
+        }
+        let mut dirty = false;
+        {
+            let s = &mut self.state.settings_mgr.settings;
+            if s.custom_window_position {
+                s.custom_window_position = false;
+                s.custom_window_x = 0;
+                s.custom_window_y = 0;
+                dirty = true;
+            }
+        }
+        if dirty {
+            let _ = self.state.settings_mgr.save();
         }
     }
 
@@ -1680,6 +1709,9 @@ impl WindowHost {
             }
             UiAction::TogglePinWindow => {
                 self.state.is_pinned = !self.state.is_pinned;
+                let pinned = self.state.is_pinned;
+                self.state.settings_mgr.settings.pin_window = pinned;
+                let _ = self.state.settings_mgr.save();
             }
             UiAction::ToggleLanOverlay => self.toggle_lan_server(),
             UiAction::QuickToggleTheme => {
@@ -1725,6 +1757,16 @@ impl WindowHost {
                     WPARAM(HTCAPTION as usize),
                     LPARAM(0),
                 );
+                if let Some(rc) = get_window_rect(self.hwnd) {
+                    self.manual_position = Some((rc.left, rc.top));
+                    {
+                        let s = &mut self.state.settings_mgr.settings;
+                        s.custom_window_position = true;
+                        s.custom_window_x = rc.left;
+                        s.custom_window_y = rc.top;
+                    }
+                    let _ = self.state.settings_mgr.save();
+                }
                 return;
             },
             UiAction::FocusField(f) | UiAction::FocusFieldAt(f) => {
@@ -2186,6 +2228,7 @@ impl WindowHost {
             }
             UiAction::SetWindowMode(mode) => {
                 if !self.state.settings_mgr.settings.window_mode.eq_ignore_ascii_case(mode) {
+                    self.clear_manual_position();
                     self.state.settings_mgr.settings.window_mode = mode.to_string();
                     let _ = self.state.settings_mgr.save();
                     self.state.overlay = ActiveOverlay::None;
@@ -2219,6 +2262,7 @@ impl WindowHost {
                 self.update_tray_tooltip();
             }
             UiAction::SetDockEdge(edge) => {
+                self.clear_manual_position();
                 self.state.settings_mgr.settings.dock_edge = edge.to_string();
                 let _ = self.state.settings_mgr.save();
                 let strat = self.state.settings_mgr.settings.monitor_strategy.clone();
@@ -2227,15 +2271,18 @@ impl WindowHost {
                 self.apply_sidebar_geometry_live();
             }
             UiAction::SetMonitorStrategy(strat) => {
+                self.clear_manual_position();
                 self.state.settings_mgr.settings.monitor_strategy = strat.to_string();
                 let _ = self.state.settings_mgr.save();
             }
             UiAction::SetSidebarHeight(pct) => {
+                self.clear_manual_position();
                 self.state.settings_mgr.settings.sidebar_height_percent = pct.clamp(45, 100);
                 let _ = self.state.settings_mgr.save();
                 self.apply_sidebar_geometry_live();
             }
             UiAction::SetSidebarVerticalAlign(align) => {
+                self.clear_manual_position();
                 self.state.settings_mgr.settings.sidebar_vertical_align = align.to_string();
                 let _ = self.state.settings_mgr.save();
                 self.apply_sidebar_geometry_live();
@@ -3759,6 +3806,14 @@ pub fn run_app(
             .settings
             .dock_edge
             .eq_ignore_ascii_case("Left");
+        let manual_position = if state.settings_mgr.settings.custom_window_position {
+            Some((
+                state.settings_mgr.settings.custom_window_x,
+                state.settings_mgr.settings.custom_window_y,
+            ))
+        } else {
+            None
+        };
         let mut host = Box::new(WindowHost {
             hwnd,
             gfx: None,
@@ -3794,6 +3849,7 @@ pub fn run_app(
             global_mouse_hook: None,
             slide_anim: None,
             active_dock_left: init_dock_left,
+            manual_position,
             preview_popup: PreviewPopup::new(),
             pending_preview_card_id: None,
             pending_preview_idx: None,

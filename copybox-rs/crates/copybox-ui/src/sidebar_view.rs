@@ -60,6 +60,7 @@ pub fn render_sidebar(
     let header_r = RectF::new(0.0, 0.0, dip_w, header_h);
     c.fill_rect(header_r, th.header_bg);
     c.draw_line(0.0, header_h - 0.5, dip_w, header_h - 0.5, 1.0, th.border);
+    st.push_hit(header_r, UiAction::DragWindowHeader, false);
 
     let lang = st.lang().to_string();
 
@@ -290,8 +291,13 @@ fn draw_sidebar_filter_pills(
     let active_cat = st.active_category.clone();
     let mut x = area.x + 14.0;
     let h = 22.0;
+    let btn_w = 24.0;
+    let btn_x = area.x + area.w - 14.0 - btn_w;
     for (cat_id, label) in built_ins {
         let pw = (c.gfx.measure_text_width(&label, FontRole::Ui10) + 18.0).max(40.0);
+        if x + pw > btn_x - 4.0 {
+            break;
+        }
         let r = RectF::new(x, y, pw, h);
         let hov = hover_pt.map(|(hx, hy)| r.contains(hx, hy)).unwrap_or(false);
         draw_pill_btn(
@@ -308,6 +314,22 @@ fn draw_sidebar_filter_pills(
         );
         x += pw + 6.0;
     }
+    let multi_r = RectF::new(btn_x, y, btn_w, h);
+    let multi_active = st.multi_select_mode || !st.selected_card_ids.is_empty();
+    let multi_hov = hover_pt
+        .map(|(hx, hy)| multi_r.contains(hx, hy))
+        .unwrap_or(false);
+    draw_icon_btn(
+        c,
+        st,
+        th,
+        multi_r,
+        IconKind::CheckSquare,
+        multi_active,
+        false,
+        multi_hov,
+        UiAction::ToggleMultiSelectMode,
+    );
     h
 }
 
@@ -777,8 +799,10 @@ pub fn draw_category_pills(
     let tags: Vec<String> = st.custom_tags.iter().map(|t| t.tag_name.clone()).collect();
     let active_cat = st.active_category.clone();
 
-    let plus_w = 24.0;
-    let clip_area = RectF::new(area.x, area.y, (area.w - plus_w - 4.0).max(40.0), area.h);
+    let btn_w = 24.0;
+    let btn_gap = 4.0;
+    let right_w = btn_w * 2.0 + btn_gap;
+    let clip_area = RectF::new(area.x, area.y, (area.w - right_w - 4.0).max(40.0), area.h);
     c.push_clip(clip_area);
     st.push_hit_clip(clip_area);
     let mut x = clip_area.x - st.pills_scroll_x;
@@ -841,9 +865,12 @@ pub fn draw_category_pills(
     st.pop_hit_clip();
     c.pop_clip();
 
-    // Pinned '+' add-group button on right edge (always accessible)
-    let plus_r = RectF::new(area.x + area.w - plus_w, area.y, plus_w, area.h);
-    let plus_hov = hover_pt.map(|(hx, hy)| plus_r.contains(hx, hy)).unwrap_or(false);
+    // Add-group and batch-select buttons on the right edge (always accessible)
+    let multi_r = RectF::new(area.x + area.w - btn_w, area.y, btn_w, area.h);
+    let plus_r = RectF::new(multi_r.x - btn_gap - btn_w, area.y, btn_w, area.h);
+    let plus_hov = hover_pt
+        .map(|(hx, hy)| plus_r.contains(hx, hy))
+        .unwrap_or(false);
     draw_icon_btn(
         c,
         st,
@@ -854,6 +881,21 @@ pub fn draw_category_pills(
         false,
         plus_hov,
         UiAction::OpenAddTagOverlay,
+    );
+    let multi_active = st.multi_select_mode || !st.selected_card_ids.is_empty();
+    let multi_hov = hover_pt
+        .map(|(hx, hy)| multi_r.contains(hx, hy))
+        .unwrap_or(false);
+    draw_icon_btn(
+        c,
+        st,
+        th,
+        multi_r,
+        IconKind::CheckSquare,
+        multi_active,
+        false,
+        multi_hov,
+        UiAction::ToggleMultiSelectMode,
     );
 }
 
@@ -1587,6 +1629,17 @@ pub fn draw_settings_content(
         hover_in,
     );
     y += 34.0;
+    draw_toggle_row(
+        c,
+        st,
+        th,
+        RectF::new(area.x + pad, y, w, 28.0),
+        tr(&lang, "PinSettingTitle"),
+        s.pin_window,
+        hover_in,
+        UiAction::TogglePinWindow,
+    );
+    y += 34.0;
 
     // Language
     draw_segmented(
@@ -2177,17 +2230,6 @@ pub fn draw_settings_content(
 
     if st.settings_category == 6 {
     section_title(c, &mut y, tr(&lang, "SettingsTabTools"));
-    draw_toggle_row(
-        c,
-        st,
-        th,
-        RectF::new(area.x + pad, y, w, 28.0),
-        tr(&lang, "TipMultiSelect"),
-        st.multi_select_mode || !st.selected_card_ids.is_empty(),
-        hover_in,
-        UiAction::ToggleMultiSelectMode,
-    );
-    y += 30.0;
     draw_toggle_row(
         c,
         st,
