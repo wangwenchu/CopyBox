@@ -26,7 +26,7 @@ mod tests {
     use crate::centered_view::render_centered;
     use crate::gfx::GfxContext;
     use crate::sidebar_view::render_sidebar;
-    use crate::state::{AppState, SidebarView};
+    use crate::state::{ActiveOverlay, AppState, SidebarView};
     use crate::text_input::TextFieldState;
 
     #[test]
@@ -141,6 +141,15 @@ mod tests {
             Some(crate::state::UiAction::OpenClipboardMoreMenu),
             "titlebar More button must open the clipboard menu"
         );
+        st.sidebar_view = SidebarView::Settings;
+        st.overlay = ActiveOverlay::CenteredSettings;
+        st.list_scroll_y = 88.0;
+        st.selected_index = 4;
+        st.reset_to_clipboard_view();
+        assert_eq!(st.sidebar_view, SidebarView::Clipboard);
+        assert_eq!(st.overlay, ActiveOverlay::None);
+        assert_eq!(st.list_scroll_y, 0.0);
+        assert_eq!(st.selected_index, 0);
         st.search_input.set_text("github");
         st.refresh_cards();
         assert_eq!(st.cards.len(), 1, "search text must filter cards");

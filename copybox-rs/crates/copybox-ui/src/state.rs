@@ -434,6 +434,14 @@ impl AppState {
         self.multi_select_mode = false;
     }
 
+    /// Wakes always return to the clipboard page at the newest entries.
+    pub fn reset_to_clipboard_view(&mut self) {
+        self.sidebar_view = SidebarView::Clipboard;
+        self.overlay = ActiveOverlay::None;
+        self.list_scroll_y = 0.0;
+        self.selected_index = 0;
+    }
+
     /// Resolves currently multi-selected items in exact user selection order.
     pub fn selected_multi_items(&self) -> Vec<ClipboardItem> {
         let mut out = Vec::with_capacity(self.selected_card_ids.len());

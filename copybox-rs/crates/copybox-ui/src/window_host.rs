@@ -822,9 +822,8 @@ impl WindowHost {
         }
         self.state.memory_text = get_formatted_memory_usage();
 
-        // Every open/wake starts at the newest clipboard entries.
-        self.state.list_scroll_y = 0.0;
-        self.state.selected_index = 0;
+        // Every open/wake starts on the clipboard page at the newest entries.
+        self.state.reset_to_clipboard_view();
 
         if open_settings {
             if self.is_sidebar() {
