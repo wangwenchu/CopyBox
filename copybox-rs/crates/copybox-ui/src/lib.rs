@@ -185,26 +185,46 @@ mod tests {
             render_sidebar(c, &mut st, 360.0, 720.0, None);
         })
         .unwrap();
-        let hit_quick_dir = st.hit_test(100.0, 185.0).map(|(_, z)| z.action.clone());
+        let hit_add_dir = st.hit_test(300.0, 188.0).map(|(_, z)| z.action.clone());
         assert_eq!(
-            hit_quick_dir,
-            Some(crate::state::UiAction::OpenQuickDir),
-            "quick folder title must be clickable"
-        );
-        let hit_open_dir = st.hit_test(300.0, 188.0).map(|(_, z)| z.action.clone());
-        assert_eq!(
-            hit_open_dir,
-            Some(crate::state::UiAction::OpenQuickDir),
-            "quick folder open button must be clickable"
+            hit_add_dir,
+            Some(crate::state::UiAction::AddQuickDir),
+            "add quick folder button must be clickable"
         );
         let hit_dir_input = st.hit_test(100.0, 220.0).map(|(_, z)| z.action.clone());
         assert_eq!(
             hit_dir_input,
             Some(crate::state::UiAction::FocusFieldAt(
-                crate::state::FocusedField::QuickDir
+                crate::state::FocusedField::QuickDir(0)
             )),
             "quick folder path must be directly editable"
         );
+        let hit_open_dir = st.hit_test(280.0, 225.0).map(|(_, z)| z.action.clone());
+        assert_eq!(
+            hit_open_dir,
+            Some(crate::state::UiAction::OpenQuickDir(0)),
+            "quick folder open button must be clickable"
+        );
+        let hit_delete_dir = st.hit_test(310.0, 225.0).map(|(_, z)| z.action.clone());
+        assert_eq!(
+            hit_delete_dir,
+            Some(crate::state::UiAction::DeleteQuickDir(0)),
+            "quick folder delete button must be clickable"
+        );
+        st.quick_dir_inputs.push(TextFieldState::new("D:\\Temp"));
+        gfx.render_offscreen_png(360, 720, 1.5, &out_dir.join("sidebar_actions.png"), |c| {
+            render_sidebar(c, &mut st, 360.0, 720.0, None);
+        })
+        .unwrap();
+        let hit_second_dir = st.hit_test(100.0, 266.0).map(|(_, z)| z.action.clone());
+        assert_eq!(
+            hit_second_dir,
+            Some(crate::state::UiAction::FocusFieldAt(
+                crate::state::FocusedField::QuickDir(1)
+            )),
+            "second quick folder path must be directly editable"
+        );
+        st.quick_dir_inputs.truncate(1);
 
         // 4. Sidebar Settings Dark (top nav stays clickable after scrolling settings)
         st.sidebar_view = SidebarView::Settings;

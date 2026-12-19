@@ -371,6 +371,7 @@ mod tests {
     fn test_quick_directory_setting_default() {
         let settings = AppSettings::default();
         assert!(settings.quick_directory.is_empty());
+        assert!(settings.quick_directories.is_empty());
         assert!(settings
             .normalized_action_module_order()
             .iter()

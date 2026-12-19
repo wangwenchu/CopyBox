@@ -159,6 +159,14 @@ fn load_settings_from_root(app_root: &Path) -> AppSettings {
                 settings.window_opacity = normalize_window_opacity(settings.window_opacity);
                 settings.portable_mode = true;
 
+                let quick_dir_migrated = settings.quick_directories.is_empty()
+                    && !settings.quick_directory.trim().is_empty();
+                if quick_dir_migrated {
+                    settings
+                        .quick_directories
+                        .push(settings.quick_directory.clone());
+                }
+
                 let default_root = get_default_storage_path_for(app_root);
                 let default_root_str = default_root.to_string_lossy().into_owned();
                 let original_dir = settings.storage_directory.clone();
@@ -211,7 +219,7 @@ fn load_settings_from_root(app_root: &Path) -> AppSettings {
 
                 let path_updated = normalize_path_str(&original_dir)
                     != normalize_path_str(&settings.storage_directory);
-                if loaded_from_legacy || !has_follow_prop || path_updated {
+                if loaded_from_legacy || !has_follow_prop || path_updated || quick_dir_migrated {
                     if let Ok(out) = serde_json::to_string_pretty(&settings) {
                         let _ = fs::write(&local_config, out);
                     }

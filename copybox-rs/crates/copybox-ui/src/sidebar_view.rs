@@ -1030,53 +1030,89 @@ fn draw_sidebar_actions(
         y += sp_h + 8.0;
     }
 
-    // Module: Quick folder (type a path, Enter or Open to jump)
+    // Module: Quick folders (multiple editable paths, Enter or Open to jump)
     if module_id == ACTION_MODULE_QUICK_DIR
         && st.settings_mgr.settings.action_module_visible(ACTION_MODULE_QUICK_DIR)
     {
-        let qd_h = 84.0;
+        let rows = st.quick_dir_inputs.len().max(1);
+        let qd_h = 36.0 + rows as f32 * 46.0 + 4.0;
         let qd_r = RectF::new(area.x + pad, y, w, qd_h);
         c.fill_rounded(qd_r, 12.0, th.card_bg);
         c.stroke_rounded(qd_r.inset(0.5), 12.0, 1.0, th.border);
 
-        let title_r = RectF::new(qd_r.x + 10.0, qd_r.y + 3.0, 100.0, 22.0);
         c.draw_text(
             tr(&lang, "QuickDirTitle"),
-            title_r,
+            RectF::new(qd_r.x + 10.0, qd_r.y + 4.0, 100.0, 22.0),
             FontRole::Ui105,
             th.text_secondary,
             TextAlign::Left,
             true,
         );
-        st.push_hit(title_r, UiAction::OpenQuickDir, true);
-
-        let open_r = RectF::new(qd_r.x + qd_r.w - 62.0, qd_r.y + 3.0, 52.0, 22.0);
+        let add_r = RectF::new(qd_r.x + qd_r.w - 92.0, qd_r.y + 3.0, 82.0, 22.0);
         draw_pill_btn(
             c,
             st,
             th,
-            open_r,
-            tr(&lang, "QuickDirOpen"),
+            add_r,
+            tr(&lang, "QuickDirAdd"),
             false,
-            true,
             false,
-            hover_pt.map(|(x, y)| open_r.contains(x, y)).unwrap_or(false),
-            UiAction::OpenQuickDir,
+            false,
+            hover_pt.map(|(x, y)| add_r.contains(x, y)).unwrap_or(false),
+            UiAction::AddQuickDir,
         );
 
-        let input_r = RectF::new(qd_r.x + 8.0, qd_r.y + 32.0, qd_r.w - 16.0, 40.0);
-        let qd_state = st.quick_dir_input.clone();
-        draw_text_input(
-            c,
-            st,
-            th,
-            input_r,
-            FocusedField::QuickDir,
-            &qd_state,
-            tr(&lang, "QuickDirPlaceholder"),
-            None,
-            false,
-        );
+        for i in 0..rows {
+            let row_y = qd_r.y + 34.0 + i as f32 * 46.0;
+            let row_r = RectF::new(qd_r.x + 8.0, row_y, qd_r.w - 16.0, 40.0);
+            c.fill_rounded(row_r, 8.0, th.input_bg);
+            c.stroke_rounded(row_r.inset(0.5), 8.0, 1.0, th.border);
+
+            let input_r = RectF::new(row_r.x + 6.0, row_r.y + 3.0, row_r.w - 100.0, 34.0);
+            let qd_state = st
+                .quick_dir_inputs
+                .get(i)
+                .cloned()
+                .unwrap_or_else(|| crate::text_input::TextFieldState::new(""));
+            draw_text_input(
+                c,
+                st,
+                th,
+                input_r,
+                FocusedField::QuickDir(i),
+                &qd_state,
+                tr(&lang, "QuickDirPlaceholder"),
+                None,
+                false,
+            );
+
+            let open_r = RectF::new(row_r.x + row_r.w - 88.0, row_r.y + 7.0, 42.0, 26.0);
+            draw_pill_btn(
+                c,
+                st,
+                th,
+                open_r,
+                tr(&lang, "QuickDirOpen"),
+                false,
+                true,
+                false,
+                hover_pt.map(|(x, y)| open_r.contains(x, y)).unwrap_or(false),
+                UiAction::OpenQuickDir(i),
+            );
+
+            let del_r = RectF::new(row_r.x + row_r.w - 40.0, row_r.y + 8.0, 26.0, 24.0);
+            draw_icon_btn(
+                c,
+                st,
+                th,
+                del_r,
+                IconKind::Trash,
+                false,
+                true,
+                hover_pt.map(|(x, y)| del_r.contains(x, y)).unwrap_or(false),
+                UiAction::DeleteQuickDir(i),
+            );
+        }
         y += qd_h + 8.0;
     }
 

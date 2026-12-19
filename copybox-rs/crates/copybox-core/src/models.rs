@@ -67,6 +67,7 @@ pub struct AppSettings {
     pub enable_sound_effects: bool,
     pub scratchpad_content: String,
     pub quick_directory: String,
+    pub quick_directories: Vec<String>,
 
     pub custom_actions: Vec<CustomActionItem>,
     pub common_texts: Vec<CommonTextItem>,
@@ -113,6 +114,7 @@ impl Default for AppSettings {
             enable_sound_effects: false,
             scratchpad_content: String::new(),
             quick_directory: String::new(),
+            quick_directories: Vec::new(),
             custom_actions: vec![
                 CustomActionItem {
                     id: "screenclip".to_string(),

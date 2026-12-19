@@ -2008,8 +2008,15 @@ impl WindowHost {
                     self.state.set_toast(tr(&lang, "ToastClipboardCleared"));
                 }
             }
-            UiAction::OpenQuickDir => {
-                let path = self.state.quick_dir_input.text.trim().to_string();
+            UiAction::OpenQuickDir(idx) => {
+                let Some(path) = self
+                    .state
+                    .quick_dir_inputs
+                    .get(idx)
+                    .map(|f| f.text.trim().to_string())
+                else {
+                    return;
+                };
                 if path.is_empty() {
                     self.state.set_toast(tr(&lang, "QuickDirToastUnset"));
                     return;
@@ -2018,12 +2025,43 @@ impl WindowHost {
                     self.state.set_toast(tr(&lang, "QuickDirInvalid"));
                     return;
                 }
-                self.state.settings_mgr.settings.quick_directory = path.clone();
+                if let Some(slot) = self.state.settings_mgr.settings.quick_directories.get_mut(idx) {
+                    *slot = path.clone();
+                } else {
+                    self.state.settings_mgr.settings.quick_directories.push(path.clone());
+                }
                 let _ = self.state.settings_mgr.save();
                 if !self.state.is_pinned {
                     self.hide_window(false);
                 }
                 let _ = open_url_or_uri(&path);
+            }
+            UiAction::AddQuickDir => {
+                self.state.settings_mgr.settings.quick_directories.push(String::new());
+                self.state
+                    .quick_dir_inputs
+                    .push(crate::text_input::TextFieldState::new(""));
+                let idx = self.state.quick_dir_inputs.len() - 1;
+                self.state.focused = FocusedField::QuickDir(idx);
+                let _ = self.state.settings_mgr.save();
+            }
+            UiAction::DeleteQuickDir(idx) => {
+                if idx < self.state.settings_mgr.settings.quick_directories.len() {
+                    self.state.settings_mgr.settings.quick_directories.remove(idx);
+                }
+                if idx < self.state.quick_dir_inputs.len() {
+                    self.state.quick_dir_inputs.remove(idx);
+                }
+                if self.state.settings_mgr.settings.quick_directories.is_empty() {
+                    self.state.settings_mgr.settings.quick_directories.push(String::new());
+                }
+                if self.state.quick_dir_inputs.is_empty() {
+                    self.state
+                        .quick_dir_inputs
+                        .push(crate::text_input::TextFieldState::new(""));
+                }
+                self.state.focused = FocusedField::None;
+                let _ = self.state.settings_mgr.save();
             }
             UiAction::RunCustomAction(idx) => {
                 if let Some(act) = self.state.settings_mgr.settings.custom_actions.get(idx).cloned() {
@@ -2559,10 +2597,22 @@ impl WindowHost {
                     self.state.scratchpad_input.text.clone();
                 let _ = self.state.settings_mgr.save();
             }
-            FocusedField::QuickDir => {
-                self.state.settings_mgr.settings.quick_directory =
-                    self.state.quick_dir_input.text.clone();
-                let _ = self.state.settings_mgr.save();
+            FocusedField::QuickDir(idx) => {
+                if let Some(text) = self
+                    .state
+                    .quick_dir_inputs
+                    .get(idx)
+                    .map(|f| f.text.clone())
+                {
+                    if let Some(slot) =
+                        self.state.settings_mgr.settings.quick_directories.get_mut(idx)
+                    {
+                        *slot = text;
+                    } else {
+                        self.state.settings_mgr.settings.quick_directories.push(text);
+                    }
+                    let _ = self.state.settings_mgr.save();
+                }
             }
             FocusedField::Blacklist => {
                 self.state.settings_mgr.settings.custom_privacy_blacklist =
@@ -3263,8 +3313,8 @@ unsafe extern "system" fn main_wnd_proc(
                                 h.dispatch_action(UiAction::ApplyMaxSaveDays, 0.0);
                                 return LRESULT(0);
                             }
-                            FocusedField::QuickDir => {
-                                h.dispatch_action(UiAction::OpenQuickDir, 0.0);
+                            FocusedField::QuickDir(idx) => {
+                                h.dispatch_action(UiAction::OpenQuickDir(idx), 0.0);
                                 return LRESULT(0);
                             }
                             _ => return LRESULT(0),
