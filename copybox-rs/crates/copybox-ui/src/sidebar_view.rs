@@ -54,61 +54,64 @@ pub fn render_sidebar(
 
     draw_window_chrome(c, st, &th, bounds, 0.0);
 
-    // Top bar: keep settings roomy, slim the main clipboard/actions bar.
-    let header_h = if st.sidebar_view == SidebarView::Settings {
-        52.0
-    } else {
-        44.0
-    };
+    // Unified top navigation: clipboard / actions / settings.
+    let header_h = 44.0;
     let header_r = RectF::new(0.0, 0.0, dip_w, header_h);
     c.fill_rect(header_r, th.header_bg);
     c.draw_line(0.0, header_h - 0.5, dip_w, header_h - 0.5, 1.0, th.border);
 
     let lang = st.lang().to_string();
-    if st.sidebar_view == SidebarView::Settings {
-        // Settings header: tactile [< 返回] pill button + Title + live APP_VERSION
-        let back_lbl = if lang == "en-US" { "Back" } else { "返回" };
-        let back_r = RectF::new(10.0, 9.0, 66.0, 28.0);
-        let back_h = hover_pt.map(|(x, y)| back_r.contains(x, y)).unwrap_or(false);
-        c.fill_rounded(back_r, 7.0, if back_h { th.card_hover } else { th.card_bg });
-        c.stroke_rounded(back_r.inset(0.5), 7.0, 1.0, if back_h { th.accent.with_alpha_override(130) } else { th.border });
-        draw_icon(
-            c,
-            IconKind::Back,
-            RectF::new(back_r.x + 8.0, back_r.y + 7.0, 14.0, 14.0),
-            if back_h { th.accent } else { th.text_primary },
-        );
-        c.draw_text(
-            back_lbl,
-            RectF::new(back_r.x + 24.0, back_r.y, back_r.w - 28.0, back_r.h),
-            FontRole::Ui115Med,
-            if back_h { th.accent } else { th.text_primary },
-            TextAlign::Left,
-            true,
-        );
-        st.push_hit(back_r, UiAction::CloseSettings, true);
 
+    let nav_x = 10.0;
+    let nav_y = 6.0;
+    let nav_h = header_h - 12.0;
+    let nav_w = 68.0;
+    let nav_gap = 2.0;
+    let tabs = [
+        (SidebarView::Clipboard, tr(&lang, "SidebarClipboard")),
+        (SidebarView::Actions, tr(&lang, "SidebarActions")),
+        (SidebarView::Settings, tr(&lang, "SettingsTitle")),
+    ];
+    for (i, (view, label)) in tabs.into_iter().enumerate() {
+        let r = RectF::new(nav_x + i as f32 * (nav_w + nav_gap), nav_y, nav_w, nav_h);
+        let active = st.sidebar_view == view;
+        let hov = hover_pt.map(|(hx, hy)| r.contains(hx, hy)).unwrap_or(false);
+        if active {
+            c.fill_rounded_gradient(r, 7.0, th.accent_start, th.accent_end);
+        } else if hov {
+            c.fill_rounded(r, 7.0, th.card_hover);
+        }
         c.draw_text(
-            tr(&lang, "SettingsTitle"),
-            RectF::new(86.0, 0.0, 120.0, header_h),
-            FontRole::Title13Semi,
-            th.text_primary,
-            TextAlign::Left,
+            label,
+            r,
+            FontRole::Ui105,
+            if active {
+                th.on_accent
+            } else if hov {
+                th.text_primary
+            } else {
+                th.text_secondary
+            },
+            TextAlign::Center,
             true,
         );
+        st.push_hit(r, UiAction::SwitchTab(view), true);
+    }
+
+    if st.sidebar_view == SidebarView::Settings {
+        // Version + window utilities stay on the right of the settings nav.
         let ver_badge = format!("v{}", copybox_core::APP_VERSION);
         c.draw_text(
             &ver_badge,
-            RectF::new(210.0, 0.0, 48.0, header_h),
+            RectF::new(222.0, 0.0, 38.0, header_h),
             FontRole::Mono10,
             th.text_secondary,
             TextAlign::Right,
             true,
         );
 
-        // Window utilities moved out of the main clipboard title bar.
         let util_s = 22.0;
-        let util_y = 15.0;
+        let util_y = 10.0;
         let util_gap = 6.0;
         let pin_r = RectF::new(dip_w - 14.0 - util_s, util_y, util_s, util_s);
         let thm_r = RectF::new(pin_r.x - util_gap - util_s, util_y, util_s, util_s);
@@ -147,32 +150,7 @@ pub fn render_sidebar(
             UiAction::TogglePinWindow,
         );
     } else {
-        // Prototype title bar: brand mark + title only, with a compact icon row.
-        let page_title = if st.sidebar_view == SidebarView::Clipboard {
-            tr(&lang, "SidebarClipboard")
-        } else {
-            tr(&lang, "SidebarActions")
-        };
-        let brand_r = RectF::new(16.0, 10.0, 24.0, 24.0);
-        c.fill_rounded_gradient(brand_r, 7.0, th.accent_start, th.accent_end);
-        c.draw_text(
-            "C",
-            brand_r,
-            FontRole::Ui115Med,
-            th.on_accent,
-            TextAlign::Center,
-            true,
-        );
-        c.draw_text(
-            page_title,
-            RectF::new(50.0, 0.0, 110.0, header_h),
-            FontRole::Title13Semi,
-            th.text_primary,
-            TextAlign::Left,
-            true,
-        );
-
-        // Window utilities live in the settings header; the main bar stays close to the mock.
+        // View-specific quick actions stay on the right of the nav.
         let bs = 26.0;
         let gap = 5.0;
         let btn_y = 9.0;
@@ -290,61 +268,6 @@ pub fn render_sidebar(
 
     // Floating Toast
     draw_toast(c, st, &th, bounds);
-}
-
-fn draw_sidebar_view_segmented(
-    c: &Canvas<'_>,
-    st: &mut AppState,
-    th: &ThemeRuntime,
-    area: RectF,
-    y: f32,
-    hover_pt: Option<(f32, f32)>,
-) -> f32 {
-    let lang = st.lang().to_string();
-    let pad = 14.0;
-    let outer = RectF::new(area.x + pad, y, area.w - pad * 2.0, 30.0);
-    c.fill_rounded(outer, 9.0, th.input_bg);
-    c.stroke_rounded(outer.inset(0.5), 9.0, 1.0, th.border);
-
-    let inner_pad = 3.0;
-    let gap = 3.0;
-    let cell_w = (outer.w - inner_pad * 2.0 - gap) * 0.5;
-    let cell_h = outer.h - inner_pad * 2.0;
-    let tabs = [
-        (SidebarView::Clipboard, tr(&lang, "SidebarClipboard")),
-        (SidebarView::Actions, tr(&lang, "SidebarActions")),
-    ];
-    for (i, (view, label)) in tabs.into_iter().enumerate() {
-        let r = RectF::new(
-            outer.x + inner_pad + i as f32 * (cell_w + gap),
-            outer.y + inner_pad,
-            cell_w,
-            cell_h,
-        );
-        let active = st.sidebar_view == view;
-        let hov = hover_pt.map(|(hx, hy)| r.contains(hx, hy)).unwrap_or(false);
-        if active {
-            c.fill_rounded_gradient(r, 7.0, th.accent_start, th.accent_end);
-        } else if hov {
-            c.fill_rounded(r, 7.0, th.card_hover);
-        }
-        c.draw_text(
-            label,
-            r,
-            FontRole::Ui105,
-            if active {
-                th.on_accent
-            } else if hov {
-                th.text_primary
-            } else {
-                th.text_secondary
-            },
-            TextAlign::Center,
-            true,
-        );
-        st.push_hit(r, UiAction::SwitchTab(view), true);
-    }
-    outer.h + 8.0
 }
 
 fn draw_sidebar_filter_pills(
@@ -660,8 +583,6 @@ fn draw_sidebar_clipboard(
     let pad = 14.0;
     let mut y = area.y + 8.0;
 
-    y += draw_sidebar_view_segmented(c, st, th, area, y, hover_pt);
-
     // Slim full-width search capsule.
     let search_h = 34.0;
     let search_r = RectF::new(area.x + pad, y, (area.w - pad * 2.0).max(110.0), search_h);
@@ -945,8 +866,7 @@ fn draw_sidebar_actions(
     let lang = st.lang().to_string();
     let pad = 14.0;
     let w = area.w - pad * 2.0;
-    let seg_h = draw_sidebar_view_segmented(c, st, th, area, area.y + 14.0, hover_pt);
-    let start_y = area.y + 14.0 + seg_h - st.actions_scroll_y;
+    let start_y = area.y + 8.0 - st.actions_scroll_y;
     let mut y = start_y;
 
     c.push_clip(area);
