@@ -136,6 +136,7 @@ pub enum UiAction {
     SelectSettingsCategory(usize),
     SetWindowMode(&'static str),
     SetMainHotkey(&'static str, &'static str),
+    ToggleCtrlRightToggle,
     SetLanguage(&'static str),
     SetDockEdge(&'static str),
     SetMonitorStrategy(&'static str),

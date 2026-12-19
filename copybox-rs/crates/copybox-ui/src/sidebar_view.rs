@@ -2162,6 +2162,17 @@ pub fn draw_settings_content(
         hover_in,
     );
     y += 32.0;
+    draw_toggle_row(
+        c,
+        st,
+        th,
+        RectF::new(area.x + pad, y, w, 28.0),
+        tr(&lang, "SettingCtrlRightToggle"),
+        s.ctrl_right_toggle,
+        hover_in,
+        UiAction::ToggleCtrlRightToggle,
+    );
+    y += 30.0;
     }
 
     if st.settings_category == 6 {

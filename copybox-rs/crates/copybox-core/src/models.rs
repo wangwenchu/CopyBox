@@ -29,6 +29,7 @@ pub struct AppSettings {
 
     pub hotkey_modifiers: String,
     pub hotkey_key: String,
+    pub ctrl_right_toggle: bool,
 
     pub window_mode: String,
     pub close_action: String,
@@ -82,6 +83,7 @@ impl Default for AppSettings {
             storage_directory: String::new(),
             hotkey_modifiers: "Win".to_string(),
             hotkey_key: "V".to_string(),
+            ctrl_right_toggle: true,
             window_mode: "Sidebar".to_string(),
             close_action: "MinimizeToTray".to_string(),
             double_click_action: "CopyOnly".to_string(),

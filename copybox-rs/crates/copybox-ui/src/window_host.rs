@@ -2202,6 +2202,17 @@ impl WindowHost {
                 self.register_all_hotkeys();
                 self.update_tray_tooltip();
             }
+            UiAction::ToggleCtrlRightToggle => {
+                let s = &mut self.state.settings_mgr.settings;
+                s.ctrl_right_toggle = !s.ctrl_right_toggle;
+                let enabled = s.ctrl_right_toggle;
+                let _ = self.state.settings_mgr.save();
+                if enabled {
+                    self.install_global_mouse_hook();
+                } else {
+                    self.uninstall_global_mouse_hook();
+                }
+            }
             UiAction::SetLanguage(l) => {
                 self.state.settings_mgr.settings.language = l.to_string();
                 let _ = self.state.settings_mgr.save();
@@ -3800,7 +3811,9 @@ pub fn run_app(
         }
         let clip_ok = attach_clipboard_listener(hwnd);
         host.register_all_hotkeys();
-        host.install_global_mouse_hook();
+        if host.state.settings_mgr.settings.ctrl_right_toggle {
+            host.install_global_mouse_hook();
+        }
         let _ = SetTimer(hwnd, TIMER_EDGE_POLL, 50, None);
         let _ = SetTimer(hwnd, TIMER_RETENTION_PRUNE, 3_600_000, None);
 
