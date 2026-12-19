@@ -54,8 +54,12 @@ pub fn render_sidebar(
 
     draw_window_chrome(c, st, &th, bounds, 0.0);
 
-    // Top bar (52px)
-    let header_h = 52.0;
+    // Top bar: keep settings roomy, slim the main clipboard/actions bar.
+    let header_h = if st.sidebar_view == SidebarView::Settings {
+        52.0
+    } else {
+        44.0
+    };
     let header_r = RectF::new(0.0, 0.0, dip_w, header_h);
     c.fill_rect(header_r, th.header_bg);
     c.draw_line(0.0, header_h - 0.5, dip_w, header_h - 0.5, 1.0, th.border);
@@ -149,7 +153,7 @@ pub fn render_sidebar(
         } else {
             tr(&lang, "SidebarActions")
         };
-        let brand_r = RectF::new(16.0, 13.0, 26.0, 26.0);
+        let brand_r = RectF::new(16.0, 10.0, 24.0, 24.0);
         c.fill_rounded_gradient(brand_r, 7.0, th.accent_start, th.accent_end);
         c.draw_text(
             "C",
@@ -169,9 +173,9 @@ pub fn render_sidebar(
         );
 
         // Window utilities live in the settings header; the main bar stays close to the mock.
-        let bs = 28.0;
-        let gap = 6.0;
-        let btn_y = 12.0;
+        let bs = 26.0;
+        let gap = 5.0;
+        let btn_y = 9.0;
         let last_r = RectF::new(dip_w - 16.0 - bs, btn_y, bs, bs);
         if st.sidebar_view == SidebarView::Clipboard {
             let more_r = last_r;
@@ -298,12 +302,12 @@ fn draw_sidebar_view_segmented(
 ) -> f32 {
     let lang = st.lang().to_string();
     let pad = 14.0;
-    let outer = RectF::new(area.x + pad, y, area.w - pad * 2.0, 36.0);
-    c.fill_rounded(outer, 11.0, th.input_bg);
-    c.stroke_rounded(outer.inset(0.5), 11.0, 1.0, th.border);
+    let outer = RectF::new(area.x + pad, y, area.w - pad * 2.0, 30.0);
+    c.fill_rounded(outer, 9.0, th.input_bg);
+    c.stroke_rounded(outer.inset(0.5), 9.0, 1.0, th.border);
 
-    let inner_pad = 4.0;
-    let gap = 4.0;
+    let inner_pad = 3.0;
+    let gap = 3.0;
     let cell_w = (outer.w - inner_pad * 2.0 - gap) * 0.5;
     let cell_h = outer.h - inner_pad * 2.0;
     let tabs = [
@@ -320,14 +324,14 @@ fn draw_sidebar_view_segmented(
         let active = st.sidebar_view == view;
         let hov = hover_pt.map(|(hx, hy)| r.contains(hx, hy)).unwrap_or(false);
         if active {
-            c.fill_rounded_gradient(r, 8.0, th.accent_start, th.accent_end);
+            c.fill_rounded_gradient(r, 7.0, th.accent_start, th.accent_end);
         } else if hov {
-            c.fill_rounded(r, 8.0, th.card_hover);
+            c.fill_rounded(r, 7.0, th.card_hover);
         }
         c.draw_text(
             label,
             r,
-            FontRole::Ui12,
+            FontRole::Ui105,
             if active {
                 th.on_accent
             } else if hov {
@@ -340,7 +344,7 @@ fn draw_sidebar_view_segmented(
         );
         st.push_hit(r, UiAction::SwitchTab(view), true);
     }
-    outer.h + 12.0
+    outer.h + 8.0
 }
 
 fn draw_sidebar_filter_pills(
@@ -361,9 +365,9 @@ fn draw_sidebar_filter_pills(
     ];
     let active_cat = st.active_category.clone();
     let mut x = area.x + 14.0;
-    let h = 24.0;
+    let h = 22.0;
     for (cat_id, label) in built_ins {
-        let pw = (c.gfx.measure_text_width(&label, FontRole::Ui105) + 22.0).max(42.0);
+        let pw = (c.gfx.measure_text_width(&label, FontRole::Ui10) + 18.0).max(40.0);
         let r = RectF::new(x, y, pw, h);
         let hov = hover_pt.map(|(hx, hy)| r.contains(hx, hy)).unwrap_or(false);
         draw_pill_btn(
@@ -378,7 +382,7 @@ fn draw_sidebar_filter_pills(
             hov,
             UiAction::SelectCategory(cat_id.to_string()),
         );
-        x += pw + 7.0;
+        x += pw + 6.0;
     }
     h
 }
@@ -654,12 +658,12 @@ fn draw_sidebar_clipboard(
 ) {
     let lang = st.lang().to_string();
     let pad = 14.0;
-    let mut y = area.y + 14.0;
+    let mut y = area.y + 8.0;
 
     y += draw_sidebar_view_segmented(c, st, th, area, y, hover_pt);
 
-    // Full-width search, matching the mock's 40px search capsule.
-    let search_h = 40.0;
+    // Slim full-width search capsule.
+    let search_h = 34.0;
     let search_r = RectF::new(area.x + pad, y, (area.w - pad * 2.0).max(110.0), search_h);
     let search_state = st.search_input.clone();
     draw_text_input(
@@ -683,21 +687,21 @@ fn draw_sidebar_clipboard(
             true,
         );
     } else {
-        let clr_r = RectF::new(search_r.x + search_r.w - 26.0, search_r.y + 9.0, 16.0, 22.0);
+        let clr_r = RectF::new(search_r.x + search_r.w - 26.0, search_r.y + 6.0, 16.0, 20.0);
         let h = hover_pt.map(|(x, y)| clr_r.contains(x, y)).unwrap_or(false);
         draw_icon_btn(c, st, th, clr_r, IconKind::Close, false, false, h, UiAction::ClearSearch);
     }
-    y += search_h + 12.0;
+    y += search_h + 8.0;
 
     // Fixed prototype filters: 全部 / 文本 / 图片 / 代码 / 收藏.
-    y += draw_sidebar_filter_pills(c, st, th, area, y, hover_pt) + 12.0;
+    y += draw_sidebar_filter_pills(c, st, th, area, y, hover_pt) + 8.0;
 
     // Recent count + sort hint line.
     let recent = tr_fmt1(&lang, "ClipboardRecent", st.cards.len());
     c.draw_text(
         &recent,
-        RectF::new(area.x + pad, y, area.w * 0.55, 16.0),
-        FontRole::Ui105,
+        RectF::new(area.x + pad, y, area.w * 0.55, 14.0),
+        FontRole::Ui10,
         th.text_tertiary,
         TextAlign::Left,
         true,
@@ -706,7 +710,7 @@ fn draw_sidebar_clipboard(
         area.x + area.w * 0.55,
         y - 2.0,
         area.w * 0.45 - pad,
-        20.0,
+        18.0,
     );
     let scrolled = st.list_scroll_y > 0.5;
     let top_hov = hover_pt
@@ -720,7 +724,7 @@ fn draw_sidebar_clipboard(
     c.draw_text(
         top_label,
         top_r,
-        FontRole::Ui105,
+        FontRole::Ui10,
         if scrolled && top_hov {
             th.accent
         } else if scrolled {
@@ -734,7 +738,7 @@ fn draw_sidebar_clipboard(
     if scrolled {
         st.push_hit(top_r, UiAction::ScrollListToTop, true);
     }
-    y += 28.0;
+    y += 20.0;
 
     // External Batch Copy active status banner
     if st.external_batch_active {

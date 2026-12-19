@@ -124,10 +124,10 @@ mod tests {
         st.settings_mgr.settings.theme_mode = "Dark".to_string();
         st.sidebar_view = SidebarView::Clipboard;
         gfx.render_offscreen_png(360, 720, 1.5, &out_dir.join("sidebar_dark.png"), |c| {
-            render_sidebar(c, &mut st, 360.0, 720.0, Some((180.0, 165.0)));
+            render_sidebar(c, &mut st, 360.0, 720.0, Some((180.0, 220.0)));
         })
         .unwrap();
-        let hit_search = st.hit_test(180.0, 134.0).map(|(_, z)| z.action.clone());
+        let hit_search = st.hit_test(180.0, 108.0).map(|(_, z)| z.action.clone());
         assert_eq!(
             hit_search,
             Some(crate::state::UiAction::FocusFieldAt(
@@ -162,7 +162,7 @@ mod tests {
             render_sidebar(c, &mut st, 360.0, 720.0, None);
         })
         .unwrap();
-        let hit_top = st.hit_test(320.0, 210.0).map(|(_, z)| z.action.clone());
+        let hit_top = st.hit_test(320.0, 170.0).map(|(_, z)| z.action.clone());
         assert_eq!(
             hit_top,
             Some(crate::state::UiAction::ScrollListToTop),
