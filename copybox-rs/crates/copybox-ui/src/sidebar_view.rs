@@ -1597,6 +1597,18 @@ pub fn draw_settings_content(
     );
     y += 32.0;
 
+    draw_toggle_row(
+        c,
+        st,
+        th,
+        RectF::new(area.x + pad, y, w, 28.0),
+        tr(&lang, "ChkEdgeAutoWake"),
+        !s.is_manual_dnd_mode,
+        hover_in,
+        UiAction::ToggleManualDnd,
+    );
+    y += 30.0;
+
     // Monitor Strategy
     c.draw_text(
         tr(&lang, "MonitorStrategyLabel"),
@@ -1822,17 +1834,6 @@ pub fn draw_settings_content(
         s.enable_fullscreen_dnd,
         hover_in,
         UiAction::ToggleFullscreenDnd,
-    );
-    y += 30.0;
-    draw_toggle_row(
-        c,
-        st,
-        th,
-        RectF::new(area.x + pad, y, w, 28.0),
-        tr(&lang, "ChkManualDnd"),
-        s.is_manual_dnd_mode,
-        hover_in,
-        UiAction::ToggleManualDnd,
     );
     y += 30.0;
     draw_toggle_row(
