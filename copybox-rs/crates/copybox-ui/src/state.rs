@@ -113,6 +113,8 @@ pub enum UiAction {
     SysToggleWinTheme,
     SysToggleMicMute,
     SysClearClipboard,
+    OpenQuickDir,
+    PickQuickDir,
     RunCustomAction(usize),
     DeleteCustomAction(usize),
     OpenAddActionOverlay,

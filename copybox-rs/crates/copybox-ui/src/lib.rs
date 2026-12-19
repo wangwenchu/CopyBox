@@ -180,10 +180,23 @@ mod tests {
         // 3. Sidebar Actions Dark
         st.settings_mgr.settings.theme_mode = "Dark".to_string();
         st.sidebar_view = SidebarView::Actions;
+        st.media.has_media = false;
         gfx.render_offscreen_png(360, 720, 1.5, &out_dir.join("sidebar_actions.png"), |c| {
             render_sidebar(c, &mut st, 360.0, 720.0, None);
         })
         .unwrap();
+        let hit_quick_dir = st.hit_test(100.0, 200.0).map(|(_, z)| z.action.clone());
+        assert_eq!(
+            hit_quick_dir,
+            Some(crate::state::UiAction::OpenQuickDir),
+            "quick folder card must be clickable"
+        );
+        let hit_pick_dir = st.hit_test(300.0, 188.0).map(|(_, z)| z.action.clone());
+        assert_eq!(
+            hit_pick_dir,
+            Some(crate::state::UiAction::PickQuickDir),
+            "quick folder set button must be clickable"
+        );
 
         // 4. Sidebar Settings Dark (top nav stays clickable after scrolling settings)
         st.sidebar_view = SidebarView::Settings;

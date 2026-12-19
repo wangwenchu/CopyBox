@@ -24,7 +24,7 @@ mod tests {
 
     use super::*;
     use crate::database::DatabaseService;
-    use crate::models::ClipboardItem;
+    use crate::models::{AppSettings, ClipboardItem, ACTION_MODULE_QUICK_DIR};
     use crate::settings::SettingsManager;
 
     fn temp_dir(tag: &str) -> std::path::PathBuf {
@@ -365,5 +365,15 @@ mod tests {
         assert!(!found.iter().any(|x| x.sha256 == image.sha256));
 
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_quick_directory_setting_default() {
+        let settings = AppSettings::default();
+        assert!(settings.quick_directory.is_empty());
+        assert!(settings
+            .normalized_action_module_order()
+            .iter()
+            .any(|m| m == ACTION_MODULE_QUICK_DIR));
     }
 }

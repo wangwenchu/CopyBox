@@ -2,7 +2,8 @@ use copybox_core::i18n::{tr, tr_fmt1, tr_fmt2, tr_fmt3};
 use copybox_core::sensitive::inspect_and_mask;
 use copybox_core::models::{
     ClipboardItem, ACTION_MODULE_COMMON_TEXTS, ACTION_MODULE_CUSTOM_ACTIONS,
-    ACTION_MODULE_HARDWARE, ACTION_MODULE_MEDIA, ACTION_MODULE_SCRATCHPAD, ACTION_MODULE_SYSTEM,
+    ACTION_MODULE_HARDWARE, ACTION_MODULE_MEDIA, ACTION_MODULE_QUICK_DIR,
+    ACTION_MODULE_SCRATCHPAD, ACTION_MODULE_SYSTEM,
 };
 use copybox_core::theme::Rgba;
 
@@ -1027,6 +1028,60 @@ fn draw_sidebar_actions(
             true,
         );
         y += sp_h + 8.0;
+    }
+
+    // Module: Quick folder (click card to open, pill to set the path)
+    if module_id == ACTION_MODULE_QUICK_DIR
+        && st.settings_mgr.settings.action_module_visible(ACTION_MODULE_QUICK_DIR)
+    {
+        let qd_h = 72.0;
+        let qd_r = RectF::new(area.x + pad, y, w, qd_h);
+        c.fill_rounded(qd_r, 12.0, th.card_bg);
+        c.stroke_rounded(qd_r.inset(0.5), 12.0, 1.0, th.border);
+        st.push_hit(qd_r, UiAction::OpenQuickDir, true);
+
+        c.draw_text(
+            tr(&lang, "QuickDirTitle"),
+            RectF::new(qd_r.x + 10.0, qd_r.y + 4.0, 100.0, 22.0),
+            FontRole::Ui105,
+            th.text_secondary,
+            TextAlign::Left,
+            true,
+        );
+        let set_r = RectF::new(qd_r.x + qd_r.w - 62.0, qd_r.y + 4.0, 52.0, 20.0);
+        draw_pill_btn(
+            c,
+            st,
+            th,
+            set_r,
+            tr(&lang, "QuickDirSet"),
+            false,
+            false,
+            false,
+            hover_pt.map(|(x, y)| set_r.contains(x, y)).unwrap_or(false),
+            UiAction::PickQuickDir,
+        );
+
+        let path = st.settings_mgr.settings.quick_directory.trim().to_string();
+        let label = if path.is_empty() {
+            tr(&lang, "QuickDirUnset").to_string()
+        } else {
+            path.clone()
+        };
+        let txt = ellipsize(c, &label, qd_r.w - 20.0, FontRole::Ui105);
+        c.draw_text(
+            &txt,
+            RectF::new(qd_r.x + 10.0, qd_r.y + 32.0, qd_r.w - 20.0, 20.0),
+            FontRole::Ui105,
+            if path.is_empty() {
+                th.text_tertiary
+            } else {
+                th.text_primary
+            },
+            TextAlign::Left,
+            true,
+        );
+        y += qd_h + 8.0;
     }
 
     // Section: System Core Controls
@@ -2583,6 +2638,9 @@ pub fn draw_active_overlay(
                         ACTION_MODULE_MEDIA => (tr(&lang, "ActionModuleMedia"), ACTION_MODULE_MEDIA),
                         ACTION_MODULE_SCRATCHPAD => {
                             (tr(&lang, "ScratchpadTitle"), ACTION_MODULE_SCRATCHPAD)
+                        }
+                        ACTION_MODULE_QUICK_DIR => {
+                            (tr(&lang, "ActionModuleQuickDir"), ACTION_MODULE_QUICK_DIR)
                         }
                         ACTION_MODULE_SYSTEM => (tr(&lang, "ActionModuleSystem"), ACTION_MODULE_SYSTEM),
                         ACTION_MODULE_HARDWARE => {

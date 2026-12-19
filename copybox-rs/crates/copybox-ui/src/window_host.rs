@@ -2008,6 +2008,38 @@ impl WindowHost {
                     self.state.set_toast(tr(&lang, "ToastClipboardCleared"));
                 }
             }
+            UiAction::OpenQuickDir => {
+                let path = self
+                    .state
+                    .settings_mgr
+                    .settings
+                    .quick_directory
+                    .trim()
+                    .to_string();
+                if path.is_empty() {
+                    self.dispatch_action(UiAction::PickQuickDir, click_x);
+                    return;
+                }
+                if !std::path::Path::new(&path).is_dir() {
+                    self.state.set_toast(tr(&lang, "QuickDirInvalid"));
+                    return;
+                }
+                if !self.state.is_pinned {
+                    self.hide_window(false);
+                }
+                let _ = open_url_or_uri(&path);
+            }
+            UiAction::PickQuickDir => {
+                self.in_modal_dialog = true;
+                let picked = pick_folder(self.hwnd);
+                self.in_modal_dialog = false;
+                if let Some(folder) = picked {
+                    self.state.settings_mgr.settings.quick_directory =
+                        folder.to_string_lossy().into_owned();
+                    let _ = self.state.settings_mgr.save();
+                    self.state.set_toast(tr(&lang, "QuickDirToastPicked"));
+                }
+            }
             UiAction::RunCustomAction(idx) => {
                 if let Some(act) = self.state.settings_mgr.settings.custom_actions.get(idx).cloned() {
                     if !self.state.is_pinned {

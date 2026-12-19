@@ -10,9 +10,11 @@ pub const ACTION_MODULE_SYSTEM: &str = "system";
 pub const ACTION_MODULE_HARDWARE: &str = "hardware";
 pub const ACTION_MODULE_CUSTOM_ACTIONS: &str = "actions";
 pub const ACTION_MODULE_COMMON_TEXTS: &str = "common_texts";
-pub const DEFAULT_ACTION_MODULE_ORDER: [&str; 6] = [
+pub const ACTION_MODULE_QUICK_DIR: &str = "quick_dir";
+pub const DEFAULT_ACTION_MODULE_ORDER: [&str; 7] = [
     ACTION_MODULE_MEDIA,
     ACTION_MODULE_SCRATCHPAD,
+    ACTION_MODULE_QUICK_DIR,
     ACTION_MODULE_SYSTEM,
     ACTION_MODULE_HARDWARE,
     ACTION_MODULE_CUSTOM_ACTIONS,
@@ -64,6 +66,7 @@ pub struct AppSettings {
     pub backdrop_material: String,
     pub enable_sound_effects: bool,
     pub scratchpad_content: String,
+    pub quick_directory: String,
 
     pub custom_actions: Vec<CustomActionItem>,
     pub common_texts: Vec<CommonTextItem>,
@@ -109,6 +112,7 @@ impl Default for AppSettings {
             backdrop_material: "Default".to_string(),
             enable_sound_effects: false,
             scratchpad_content: String::new(),
+            quick_directory: String::new(),
             custom_actions: vec![
                 CustomActionItem {
                     id: "screenclip".to_string(),
