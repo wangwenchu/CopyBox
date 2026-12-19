@@ -129,6 +129,12 @@ mod tests {
         .unwrap();
         let hit_pin = st.hit_test(330.0, 26.0).map(|(_, z)| z.action.clone());
         assert_eq!(
+            st.hovered_card_idx,
+            Some(0),
+            "hovering a compact sidebar card must register the hover preview target"
+        );
+        assert!(st.hovered_card_rect.is_some());
+        assert_eq!(
             hit_pin,
             Some(crate::state::UiAction::TogglePinWindow),
             "global titlebar pin button must be available on the clipboard page"
@@ -344,6 +350,62 @@ mod tests {
         }
         st.sidebar_view = SidebarView::Clipboard;
 
+        // 6f. Enlarged image hover preview (compact sidebar card -> large preview popup)
+        let img_path = out_dir.join("preview_source_image.png");
+        gfx.render_offscreen_png(640, 400, 1.0, &img_path, |c| {
+            c.fill_rect(
+                crate::gfx::RectF::new(0.0, 0.0, 640.0, 400.0),
+                copybox_core::theme::Rgba::new(59, 130, 246, 255),
+            );
+            c.fill_rect(
+                crate::gfx::RectF::new(80.0, 80.0, 480.0, 240.0),
+                copybox_core::theme::Rgba::new(255, 255, 255, 255),
+            );
+        })
+        .unwrap();
+        let mut img_item = ClipboardItem::default();
+        img_item.item_type = "Image".to_string();
+        img_item.summary = "截图 640×400".to_string();
+        img_item.full_image_path = img_path.to_string_lossy().into_owned();
+        img_item.source_app = "Snipping Tool".to_string();
+        img_item.sha256 = "image1".to_string();
+        let (ipw, iph) = crate::preview_window::compute_preview_dip_size(&gfx, &img_item, false);
+        assert!(
+            ipw >= 560.0 && iph >= 380.0,
+            "image hover preview must be enlarged relative to compact cards, got {ipw}x{iph}"
+        );
+        gfx.render_offscreen_png(
+            ipw as u32,
+            iph as u32,
+            1.5,
+            &out_dir.join("preview_image.png"),
+            |c| {
+                crate::preview_window::render_preview_card(
+                    c, &th_dark, "zh-CN", &img_item, false, ipw, iph,
+                );
+            },
+        )
+        .unwrap();
+        let img_alphas = gfx
+            .sample_offscreen_corner_alphas(ipw as u32, iph as u32, |c| {
+                crate::preview_window::render_preview_card(
+                    c, &th_dark, "zh-CN", &img_item, false, ipw, iph,
+                );
+            })
+            .unwrap();
+        assert_eq!(
+            &img_alphas[0..4],
+            &[0, 0, 0, 0],
+            "Image preview popup must have alpha=0 on all 4 outer corners"
+        );
+        let (bw, bh) = crate::preview_window::compute_preview_dip_size_bounded(
+            &gfx, &img_item, false, 320.0, 260.0,
+        );
+        assert!(
+            bw <= 320.0 && bh <= 260.0,
+            "preview popup must stay inside small monitor bounds, got {bw}x{bh}"
+        );
+
         // 7. Verify ALL 6 themes in Centered mode have TRUE transparent 4-corner R-corners (alpha == 0 on all 4 corners!)
         let wallpaper = PathBuf::from(r"D:\bank\publish\Wallpapers\default_wallpaper.jpg");
         if wallpaper.exists() {
@@ -382,6 +444,7 @@ mod tests {
             "preview_code.png",
             "preview_text.png",
             "preview_color.png",
+            "preview_image.png",
         ] {
             let p = out_dir.join(name);
             assert!(p.exists() && std::fs::metadata(&p).unwrap().len() > 2000);
