@@ -21,7 +21,8 @@ use windows::Win32::System::Power::{
 };
 use windows::Win32::System::Registry::{
     RegCloseKey, RegCreateKeyExW, RegDeleteValueW, RegOpenKeyExW, RegQueryValueExW, RegSetValueExW,
-    HKEY, HKEY_CURRENT_USER, KEY_READ, KEY_WRITE, REG_DWORD, REG_OPTION_NON_VOLATILE, REG_SZ,
+    HKEY, HKEY_CURRENT_USER, KEY_READ, KEY_WRITE, REG_BINARY, REG_DWORD,
+    REG_OPTION_NON_VOLATILE, REG_SZ,
 };
 use windows::Win32::System::Threading::{
     GetCurrentProcessId, OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32,
@@ -180,6 +181,41 @@ pub fn toggle_windows_theme() -> Option<bool> {
     }
 }
 
+/// Windows stores per-user startup enablement in StartupApproved\Run.
+/// `03 00 00 00 ...` means the entry is disabled (e.g. from Task Manager > Startup),
+/// which overrides the Run key entry. Reset it to the enabled state `02 00 00 00 ...`.
+fn clear_startup_approved_disable() -> bool {
+    unsafe {
+        let approved_key =
+            w!(r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run");
+        let mut hkey = HKEY::default();
+        if RegOpenKeyExW(HKEY_CURRENT_USER, approved_key, 0, KEY_READ | KEY_WRITE, &mut hkey)
+            .is_err()
+        {
+            // No StartupApproved key means there is no disable override.
+            return true;
+        }
+        let enabled: [u8; 12] = [0x02, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+        let res = RegSetValueExW(hkey, w!("CopyBox"), 0, REG_BINARY, Some(&enabled));
+        let _ = RegCloseKey(hkey);
+        res.is_ok()
+    }
+}
+
+fn remove_startup_approved_entry() {
+    unsafe {
+        let approved_key =
+            w!(r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run");
+        let mut hkey = HKEY::default();
+        if RegOpenKeyExW(HKEY_CURRENT_USER, approved_key, 0, KEY_READ | KEY_WRITE, &mut hkey)
+            .is_ok()
+        {
+            let _ = RegDeleteValueW(hkey, w!("CopyBox"));
+            let _ = RegCloseKey(hkey);
+        }
+    }
+}
+
 pub fn set_start_with_windows(enable: bool) -> bool {
     unsafe {
         let subkey = w!(r"Software\Microsoft\Windows\CurrentVersion\Run");
@@ -213,7 +249,15 @@ pub fn set_start_with_windows(enable: bool) -> bool {
             true
         };
         let _ = RegCloseKey(hkey);
-        ok
+        if !ok {
+            return false;
+        }
+        if enable {
+            clear_startup_approved_disable()
+        } else {
+            remove_startup_approved_entry();
+            true
+        }
     }
 }
 

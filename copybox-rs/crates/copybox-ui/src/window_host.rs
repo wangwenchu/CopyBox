@@ -4055,6 +4055,12 @@ pub fn run_app(
     let guard = Arc::new(ClipboardGuard::new());
     let state = AppState::new(settings_mgr, db, guard);
 
+    // Keep the startup registration in sync with the saved setting: repairs a moved exe path
+    // and clears Windows' StartupApproved disabled override left by Task Manager.
+    if !self_test && state.settings_mgr.settings.start_with_windows {
+        let _ = set_start_with_windows(true);
+    }
+
     unsafe {
         let hinst = GetModuleHandleW(None).map_err(|e| e.to_string())?;
         let (app_icon_big, app_icon_small) = load_embedded_app_icons();
