@@ -38,6 +38,7 @@ pub enum FocusedField {
     None,
     Search,
     Scratchpad,
+    QuickDir,
     Blacklist,
     MaxSaveDays,
     AddTagName,
@@ -114,7 +115,6 @@ pub enum UiAction {
     SysToggleMicMute,
     SysClearClipboard,
     OpenQuickDir,
-    PickQuickDir,
     RunCustomAction(usize),
     DeleteCustomAction(usize),
     OpenAddActionOverlay,
@@ -222,6 +222,7 @@ pub struct AppState {
 
     pub search_input: TextFieldState,
     pub scratchpad_input: TextFieldState,
+    pub quick_dir_input: TextFieldState,
     pub scratchpad_expanded: bool,
     pub blacklist_input: TextFieldState,
     pub max_save_days_input: TextFieldState,
@@ -287,6 +288,7 @@ impl AppState {
     ) -> Self {
         let scratch = settings_mgr.settings.scratchpad_content.clone();
         let scratch_expanded = !scratch.is_empty();
+        let quick_dir = settings_mgr.settings.quick_directory.clone();
         let blacklist = settings_mgr.settings.custom_privacy_blacklist.clone();
         let max_save_days = settings_mgr.settings.max_save_days.to_string();
 
@@ -316,6 +318,7 @@ impl AppState {
             is_pinned: false,
             search_input: TextFieldState::new(""),
             scratchpad_input: TextFieldState::new(scratch),
+            quick_dir_input: TextFieldState::new(quick_dir),
             scratchpad_expanded: scratch_expanded,
             blacklist_input: TextFieldState::new(blacklist),
             max_save_days_input: TextFieldState::new(max_save_days),
@@ -474,6 +477,7 @@ impl AppState {
         match field {
             FocusedField::Search => Some(&mut self.search_input),
             FocusedField::Scratchpad => Some(&mut self.scratchpad_input),
+            FocusedField::QuickDir => Some(&mut self.quick_dir_input),
             FocusedField::Blacklist => Some(&mut self.blacklist_input),
             FocusedField::MaxSaveDays => Some(&mut self.max_save_days_input),
             FocusedField::AddTagName => Some(&mut self.add_tag_name),

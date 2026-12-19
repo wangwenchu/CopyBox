@@ -1030,56 +1030,52 @@ fn draw_sidebar_actions(
         y += sp_h + 8.0;
     }
 
-    // Module: Quick folder (click card to open, pill to set the path)
+    // Module: Quick folder (type a path, Enter or Open to jump)
     if module_id == ACTION_MODULE_QUICK_DIR
         && st.settings_mgr.settings.action_module_visible(ACTION_MODULE_QUICK_DIR)
     {
-        let qd_h = 72.0;
+        let qd_h = 84.0;
         let qd_r = RectF::new(area.x + pad, y, w, qd_h);
         c.fill_rounded(qd_r, 12.0, th.card_bg);
         c.stroke_rounded(qd_r.inset(0.5), 12.0, 1.0, th.border);
-        st.push_hit(qd_r, UiAction::OpenQuickDir, true);
 
+        let title_r = RectF::new(qd_r.x + 10.0, qd_r.y + 3.0, 100.0, 22.0);
         c.draw_text(
             tr(&lang, "QuickDirTitle"),
-            RectF::new(qd_r.x + 10.0, qd_r.y + 4.0, 100.0, 22.0),
+            title_r,
             FontRole::Ui105,
             th.text_secondary,
             TextAlign::Left,
             true,
         );
-        let set_r = RectF::new(qd_r.x + qd_r.w - 62.0, qd_r.y + 4.0, 52.0, 20.0);
+        st.push_hit(title_r, UiAction::OpenQuickDir, true);
+
+        let open_r = RectF::new(qd_r.x + qd_r.w - 62.0, qd_r.y + 3.0, 52.0, 22.0);
         draw_pill_btn(
             c,
             st,
             th,
-            set_r,
-            tr(&lang, "QuickDirSet"),
+            open_r,
+            tr(&lang, "QuickDirOpen"),
             false,
+            true,
             false,
-            false,
-            hover_pt.map(|(x, y)| set_r.contains(x, y)).unwrap_or(false),
-            UiAction::PickQuickDir,
+            hover_pt.map(|(x, y)| open_r.contains(x, y)).unwrap_or(false),
+            UiAction::OpenQuickDir,
         );
 
-        let path = st.settings_mgr.settings.quick_directory.trim().to_string();
-        let label = if path.is_empty() {
-            tr(&lang, "QuickDirUnset").to_string()
-        } else {
-            path.clone()
-        };
-        let txt = ellipsize(c, &label, qd_r.w - 20.0, FontRole::Ui105);
-        c.draw_text(
-            &txt,
-            RectF::new(qd_r.x + 10.0, qd_r.y + 32.0, qd_r.w - 20.0, 20.0),
-            FontRole::Ui105,
-            if path.is_empty() {
-                th.text_tertiary
-            } else {
-                th.text_primary
-            },
-            TextAlign::Left,
-            true,
+        let input_r = RectF::new(qd_r.x + 8.0, qd_r.y + 32.0, qd_r.w - 16.0, 40.0);
+        let qd_state = st.quick_dir_input.clone();
+        draw_text_input(
+            c,
+            st,
+            th,
+            input_r,
+            FocusedField::QuickDir,
+            &qd_state,
+            tr(&lang, "QuickDirPlaceholder"),
+            None,
+            false,
         );
         y += qd_h + 8.0;
     }

@@ -2009,36 +2009,21 @@ impl WindowHost {
                 }
             }
             UiAction::OpenQuickDir => {
-                let path = self
-                    .state
-                    .settings_mgr
-                    .settings
-                    .quick_directory
-                    .trim()
-                    .to_string();
+                let path = self.state.quick_dir_input.text.trim().to_string();
                 if path.is_empty() {
-                    self.dispatch_action(UiAction::PickQuickDir, click_x);
+                    self.state.set_toast(tr(&lang, "QuickDirToastUnset"));
                     return;
                 }
                 if !std::path::Path::new(&path).is_dir() {
                     self.state.set_toast(tr(&lang, "QuickDirInvalid"));
                     return;
                 }
+                self.state.settings_mgr.settings.quick_directory = path.clone();
+                let _ = self.state.settings_mgr.save();
                 if !self.state.is_pinned {
                     self.hide_window(false);
                 }
                 let _ = open_url_or_uri(&path);
-            }
-            UiAction::PickQuickDir => {
-                self.in_modal_dialog = true;
-                let picked = pick_folder(self.hwnd);
-                self.in_modal_dialog = false;
-                if let Some(folder) = picked {
-                    self.state.settings_mgr.settings.quick_directory =
-                        folder.to_string_lossy().into_owned();
-                    let _ = self.state.settings_mgr.save();
-                    self.state.set_toast(tr(&lang, "QuickDirToastPicked"));
-                }
             }
             UiAction::RunCustomAction(idx) => {
                 if let Some(act) = self.state.settings_mgr.settings.custom_actions.get(idx).cloned() {
@@ -2423,6 +2408,18 @@ impl WindowHost {
                     Some(ClipboardMoreChoice::ToggleExternalBatch) => {
                         self.dispatch_action(UiAction::ToggleExternalBatch, click_x)
                     }
+                    Some(ClipboardMoreChoice::Exit) => {
+                        self.in_modal_dialog = true;
+                        let ok = confirm_dialog(
+                            self.hwnd,
+                            tr(&lang, "ConfirmExitTitle"),
+                            tr(&lang, "ConfirmExitMsg"),
+                        );
+                        self.in_modal_dialog = false;
+                        if ok {
+                            self.dispatch_action(UiAction::ExitApp, click_x);
+                        }
+                    }
                     None => {}
                 }
             }
@@ -2560,6 +2557,11 @@ impl WindowHost {
             FocusedField::Scratchpad => {
                 self.state.settings_mgr.settings.scratchpad_content =
                     self.state.scratchpad_input.text.clone();
+                let _ = self.state.settings_mgr.save();
+            }
+            FocusedField::QuickDir => {
+                self.state.settings_mgr.settings.quick_directory =
+                    self.state.quick_dir_input.text.clone();
                 let _ = self.state.settings_mgr.save();
             }
             FocusedField::Blacklist => {
@@ -3259,6 +3261,10 @@ unsafe extern "system" fn main_wnd_proc(
                             }
                             FocusedField::MaxSaveDays => {
                                 h.dispatch_action(UiAction::ApplyMaxSaveDays, 0.0);
+                                return LRESULT(0);
+                            }
+                            FocusedField::QuickDir => {
+                                h.dispatch_action(UiAction::OpenQuickDir, 0.0);
                                 return LRESULT(0);
                             }
                             _ => return LRESULT(0),

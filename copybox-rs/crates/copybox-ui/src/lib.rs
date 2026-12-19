@@ -185,17 +185,25 @@ mod tests {
             render_sidebar(c, &mut st, 360.0, 720.0, None);
         })
         .unwrap();
-        let hit_quick_dir = st.hit_test(100.0, 200.0).map(|(_, z)| z.action.clone());
+        let hit_quick_dir = st.hit_test(100.0, 185.0).map(|(_, z)| z.action.clone());
         assert_eq!(
             hit_quick_dir,
             Some(crate::state::UiAction::OpenQuickDir),
-            "quick folder card must be clickable"
+            "quick folder title must be clickable"
         );
-        let hit_pick_dir = st.hit_test(300.0, 188.0).map(|(_, z)| z.action.clone());
+        let hit_open_dir = st.hit_test(300.0, 188.0).map(|(_, z)| z.action.clone());
         assert_eq!(
-            hit_pick_dir,
-            Some(crate::state::UiAction::PickQuickDir),
-            "quick folder set button must be clickable"
+            hit_open_dir,
+            Some(crate::state::UiAction::OpenQuickDir),
+            "quick folder open button must be clickable"
+        );
+        let hit_dir_input = st.hit_test(100.0, 220.0).map(|(_, z)| z.action.clone());
+        assert_eq!(
+            hit_dir_input,
+            Some(crate::state::UiAction::FocusFieldAt(
+                crate::state::FocusedField::QuickDir
+            )),
+            "quick folder path must be directly editable"
         );
 
         // 4. Sidebar Settings Dark (top nav stays clickable after scrolling settings)

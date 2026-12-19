@@ -41,12 +41,14 @@ pub enum ClipboardMoreChoice {
     OpenSettings,
     ToggleMultiSelect,
     ToggleExternalBatch,
+    Exit,
 }
 
 const CMD_MORE_CLEAR_ALL: u32 = 3001;
 const CMD_MORE_SETTINGS: u32 = 3002;
 const CMD_MORE_MULTI_SELECT: u32 = 3003;
 const CMD_MORE_EXTERNAL_BATCH: u32 = 3004;
+const CMD_MORE_EXIT: u32 = 3005;
 
 const CMD_COPY: u32 = 1001;
 const CMD_PASTE_PLAIN: u32 = 1002;
@@ -93,6 +95,7 @@ pub fn show_clipboard_more_menu(
         );
         let _ = AppendMenuW(hmenu, MF_SEPARATOR, 0, PCWSTR::null());
         add(CMD_MORE_SETTINGS, tr(lang, "SettingsTitle").to_string());
+        add(CMD_MORE_EXIT, tr(lang, "MenuExit").to_string());
 
         let mut pt = POINT::default();
         let _ = GetCursorPos(&mut pt);
@@ -113,6 +116,7 @@ pub fn show_clipboard_more_menu(
             CMD_MORE_SETTINGS => Some(ClipboardMoreChoice::OpenSettings),
             CMD_MORE_MULTI_SELECT => Some(ClipboardMoreChoice::ToggleMultiSelect),
             CMD_MORE_EXTERNAL_BATCH => Some(ClipboardMoreChoice::ToggleExternalBatch),
+            CMD_MORE_EXIT => Some(ClipboardMoreChoice::Exit),
             _ => None,
         }
     }
