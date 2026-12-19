@@ -39,6 +39,7 @@ pub enum FocusedField {
     Search,
     Scratchpad,
     QuickDir(usize),
+    QuickDirAlias(usize),
     Blacklist,
     MaxSaveDays,
     AddTagName,
@@ -228,6 +229,7 @@ pub struct AppState {
     pub search_input: TextFieldState,
     pub scratchpad_input: TextFieldState,
     pub quick_dir_inputs: Vec<TextFieldState>,
+    pub quick_dir_alias_inputs: Vec<TextFieldState>,
     pub quick_dir_editing: bool,
     pub scratchpad_expanded: bool,
     pub blacklist_input: TextFieldState,
@@ -301,6 +303,8 @@ impl AppState {
         if quick_dirs.is_empty() {
             quick_dirs.push(String::new());
         }
+        let mut quick_aliases = settings_mgr.settings.quick_directory_aliases.clone();
+        quick_aliases.resize(quick_dirs.len(), String::new());
         let blacklist = settings_mgr.settings.custom_privacy_blacklist.clone();
         let max_save_days = settings_mgr.settings.max_save_days.to_string();
 
@@ -331,6 +335,7 @@ impl AppState {
             search_input: TextFieldState::new(""),
             scratchpad_input: TextFieldState::new(scratch),
             quick_dir_inputs: quick_dirs.into_iter().map(TextFieldState::new).collect(),
+            quick_dir_alias_inputs: quick_aliases.into_iter().map(TextFieldState::new).collect(),
             quick_dir_editing: false,
             scratchpad_expanded: scratch_expanded,
             blacklist_input: TextFieldState::new(blacklist),
@@ -457,7 +462,10 @@ impl AppState {
         self.sidebar_view = SidebarView::Clipboard;
         self.overlay = ActiveOverlay::None;
         self.quick_dir_editing = false;
-        if matches!(self.focused, FocusedField::QuickDir(_)) {
+        if matches!(
+            self.focused,
+            FocusedField::QuickDir(_) | FocusedField::QuickDirAlias(_)
+        ) {
             self.focused = FocusedField::None;
         }
         self.list_scroll_y = 0.0;
@@ -497,6 +505,7 @@ impl AppState {
             FocusedField::Search => Some(&mut self.search_input),
             FocusedField::Scratchpad => Some(&mut self.scratchpad_input),
             FocusedField::QuickDir(idx) => self.quick_dir_inputs.get_mut(idx),
+            FocusedField::QuickDirAlias(idx) => self.quick_dir_alias_inputs.get_mut(idx),
             FocusedField::Blacklist => Some(&mut self.blacklist_input),
             FocusedField::MaxSaveDays => Some(&mut self.max_save_days_input),
             FocusedField::AddTagName => Some(&mut self.add_tag_name),

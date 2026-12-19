@@ -192,6 +192,22 @@ mod tests {
         st.sidebar_view = SidebarView::Actions;
         st.quick_dir_editing = false;
         st.media.has_media = false;
+        if let Some(f) = st.quick_dir_inputs.get_mut(0) {
+            f.set_text("D:\\Work");
+        }
+        if let Some(f) = st.quick_dir_alias_inputs.get_mut(0) {
+            f.set_text("");
+        }
+        assert_eq!(
+            crate::sidebar_view::quick_dir_display_label("", "D:\\Work"),
+            "D:\\Work",
+            "quick folder without alias must display its path"
+        );
+        assert_eq!(
+            crate::sidebar_view::quick_dir_display_label("工作", "D:\\Work"),
+            "工作",
+            "quick folder alias must override the displayed path"
+        );
         gfx.render_offscreen_png(360, 720, 1.5, &out_dir.join("sidebar_actions.png"), |c| {
             render_sidebar(c, &mut st, 360.0, 720.0, None);
         })
@@ -200,6 +216,7 @@ mod tests {
             st.hit_zones.iter().all(|z| !matches!(
                 z.action,
                 UiAction::FocusFieldAt(FocusedField::QuickDir(_))
+                    | UiAction::FocusFieldAt(FocusedField::QuickDirAlias(_))
             )),
             "quick folder rows must be read-only until edit mode is entered"
         );
@@ -246,7 +263,11 @@ mod tests {
         );
 
         st.quick_dir_editing = true;
+        if let Some(f) = st.quick_dir_alias_inputs.get_mut(0) {
+            f.set_text("工作");
+        }
         st.quick_dir_inputs.push(TextFieldState::new("D:\\Temp"));
+        st.quick_dir_alias_inputs.push(TextFieldState::new(""));
         gfx.render_offscreen_png(
             360,
             720,
@@ -265,8 +286,18 @@ mod tests {
         );
         check_zone(
             &st,
+            UiAction::FocusFieldAt(FocusedField::QuickDirAlias(0)),
+            "quick folder alias must be editable in edit mode",
+        );
+        check_zone(
+            &st,
             UiAction::FocusFieldAt(FocusedField::QuickDir(1)),
             "second quick folder path must be editable in edit mode",
+        );
+        check_zone(
+            &st,
+            UiAction::FocusFieldAt(FocusedField::QuickDirAlias(1)),
+            "second quick folder alias must be editable in edit mode",
         );
         check_zone(
             &st,
@@ -284,6 +315,7 @@ mod tests {
             "quick folder done button must leave edit mode",
         );
         st.quick_dir_inputs.truncate(1);
+        st.quick_dir_alias_inputs.truncate(1);
         st.quick_dir_editing = false;
 
         // 4. Sidebar Settings Dark (top nav stays clickable after scrolling settings)

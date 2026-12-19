@@ -314,6 +314,15 @@ fn ellipsize(c: &Canvas<'_>, text: &str, max_w: f32, role: FontRole) -> String {
     out
 }
 
+pub(crate) fn quick_dir_display_label(alias: &str, path: &str) -> String {
+    let alias = alias.trim();
+    if !alias.is_empty() {
+        alias.to_string()
+    } else {
+        path.trim().to_string()
+    }
+}
+
 fn sidebar_clip_card_height(item: &ClipboardItem) -> f32 {
     if item.is_image() {
         88.0
@@ -1004,7 +1013,9 @@ fn draw_sidebar_actions(
     {
         let qd_editing = st.quick_dir_editing;
         let rows = st.quick_dir_inputs.len().max(1);
-        let qd_h = 36.0 + rows as f32 * 46.0 + 4.0;
+        let row_h = if qd_editing { 70.0 } else { 40.0 };
+        let row_step = if qd_editing { 76.0 } else { 46.0 };
+        let qd_h = 36.0 + rows as f32 * row_step + 4.0;
         let qd_r = RectF::new(area.x + pad, y, w, qd_h);
         c.fill_rounded(qd_r, 12.0, th.card_bg);
         c.stroke_rounded(qd_r.inset(0.5), 12.0, 1.0, th.border);
@@ -1061,13 +1072,31 @@ fn draw_sidebar_actions(
         }
 
         for i in 0..rows {
-            let row_y = qd_r.y + 34.0 + i as f32 * 46.0;
-            let row_r = RectF::new(qd_r.x + 8.0, row_y, qd_r.w - 16.0, 40.0);
+            let row_y = qd_r.y + 34.0 + i as f32 * row_step;
+            let row_r = RectF::new(qd_r.x + 8.0, row_y, qd_r.w - 16.0, row_h);
             c.fill_rounded(row_r, 8.0, th.input_bg);
             c.stroke_rounded(row_r.inset(0.5), 8.0, 1.0, th.border);
 
             if qd_editing {
-                let input_r = RectF::new(row_r.x + 6.0, row_r.y + 3.0, row_r.w - 100.0, 34.0);
+                let alias_r = RectF::new(row_r.x + 6.0, row_r.y + 4.0, row_r.w - 12.0, 28.0);
+                let alias_state = st
+                    .quick_dir_alias_inputs
+                    .get(i)
+                    .cloned()
+                    .unwrap_or_else(|| crate::text_input::TextFieldState::new(""));
+                draw_text_input(
+                    c,
+                    st,
+                    th,
+                    alias_r,
+                    FocusedField::QuickDirAlias(i),
+                    &alias_state,
+                    tr(&lang, "QuickDirAliasPlaceholder"),
+                    None,
+                    false,
+                );
+
+                let input_r = RectF::new(row_r.x + 6.0, row_r.y + 36.0, row_r.w - 100.0, 30.0);
                 let qd_state = st
                     .quick_dir_inputs
                     .get(i)
@@ -1085,7 +1114,7 @@ fn draw_sidebar_actions(
                     false,
                 );
 
-                let open_r = RectF::new(row_r.x + row_r.w - 88.0, row_r.y + 7.0, 42.0, 26.0);
+                let open_r = RectF::new(row_r.x + row_r.w - 88.0, row_r.y + 38.0, 42.0, 26.0);
                 draw_pill_btn(
                     c,
                     st,
@@ -1099,7 +1128,7 @@ fn draw_sidebar_actions(
                     UiAction::OpenQuickDir(i),
                 );
 
-                let del_r = RectF::new(row_r.x + row_r.w - 40.0, row_r.y + 8.0, 26.0, 24.0);
+                let del_r = RectF::new(row_r.x + row_r.w - 40.0, row_r.y + 39.0, 26.0, 24.0);
                 draw_icon_btn(
                     c,
                     st,
@@ -1112,22 +1141,28 @@ fn draw_sidebar_actions(
                     UiAction::DeleteQuickDir(i),
                 );
             } else {
+                let alias_text = st
+                    .quick_dir_alias_inputs
+                    .get(i)
+                    .map(|f| f.text.trim().to_string())
+                    .unwrap_or_default();
                 let path_text = st
                     .quick_dir_inputs
                     .get(i)
                     .map(|f| f.text.trim().to_string())
                     .unwrap_or_default();
+                let display = quick_dir_display_label(&alias_text, &path_text);
                 let input_r = RectF::new(row_r.x + 8.0, row_r.y + 3.0, row_r.w - 64.0, 34.0);
-                let label = if path_text.is_empty() {
+                let label = if display.is_empty() {
                     tr(&lang, "QuickDirPlaceholder").to_string()
                 } else {
-                    ellipsize(c, &path_text, input_r.w, FontRole::Ui115)
+                    ellipsize(c, &display, input_r.w, FontRole::Ui115)
                 };
                 c.draw_text(
                     &label,
                     input_r,
                     FontRole::Ui115,
-                    if path_text.is_empty() {
+                    if display.is_empty() {
                         th.text_tertiary
                     } else {
                         th.text_primary

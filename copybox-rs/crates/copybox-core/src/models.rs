@@ -72,6 +72,7 @@ pub struct AppSettings {
     pub scratchpad_content: String,
     pub quick_directory: String,
     pub quick_directories: Vec<String>,
+    pub quick_directory_aliases: Vec<String>,
 
     pub custom_actions: Vec<CustomActionItem>,
     pub common_texts: Vec<CommonTextItem>,
@@ -123,6 +124,7 @@ impl Default for AppSettings {
             scratchpad_content: String::new(),
             quick_directory: String::new(),
             quick_directories: Vec::new(),
+            quick_directory_aliases: Vec::new(),
             custom_actions: vec![
                 CustomActionItem {
                     id: "screenclip".to_string(),
