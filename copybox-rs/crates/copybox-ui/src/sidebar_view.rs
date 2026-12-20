@@ -1202,6 +1202,10 @@ fn draw_sidebar_actions(
                     true,
                 );
 
+                // Clicking the displayed path/alias enters edit mode and focuses that row,
+                // so the user gets a text cursor and Ctrl+A can select the whole path.
+                st.push_hit(input_r, UiAction::BeginEditQuickDirAt(i), true);
+
                 let open_r = RectF::new(row_r.x + row_r.w - 52.0, row_r.y + 7.0, 44.0, 26.0);
                 draw_pill_btn(
                     c,

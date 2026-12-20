@@ -267,6 +267,11 @@ mod tests {
             UiAction::OpenQuickDir(0),
             "quick folder open button must stay clickable in view mode",
         );
+        check_zone(
+            &st,
+            UiAction::BeginEditQuickDirAt(0),
+            "clicking a read-only quick folder path must focus its text field",
+        );
 
         st.quick_dir_editing = true;
         if let Some(f) = st.quick_dir_alias_inputs.get_mut(0) {

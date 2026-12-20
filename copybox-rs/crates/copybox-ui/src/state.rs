@@ -119,6 +119,7 @@ pub enum UiAction {
     AddQuickDir,
     DeleteQuickDir(usize),
     BeginEditQuickDir,
+    BeginEditQuickDirAt(usize),
     FinishEditQuickDir,
     RunBatScript(String),
     BrowseBatScriptDir,

@@ -2264,6 +2264,14 @@ impl WindowHost {
                 self.state.quick_dir_editing = true;
                 self.state.focused = FocusedField::None;
             }
+            UiAction::BeginEditQuickDirAt(idx) => {
+                self.state.quick_dir_editing = true;
+                if idx < self.state.quick_dir_inputs.len() {
+                    self.state.focused = FocusedField::QuickDir(idx);
+                } else {
+                    self.state.focused = FocusedField::None;
+                }
+            }
             UiAction::FinishEditQuickDir => {
                 self.finish_quick_dir_edit();
             }
@@ -3439,8 +3447,17 @@ unsafe extern "system" fn main_wnd_proc(
                             h.invalidate();
                         }
                         UiAction::FocusFieldAt(field) => {
+                            // Tool windows may not be foreground after an edge wake;
+                            // ensure WM_KEYDOWN (Ctrl+A etc.) reaches this window.
+                            let _ = SetForegroundWindow(hwnd);
+                            let _ = SetFocus(hwnd);
                             h.set_text_cursor_from_click(field, dip_x, dip_y, zrect);
                             h.dispatch_action(UiAction::FocusFieldAt(field), dip_x);
+                        }
+                        UiAction::BeginEditQuickDirAt(idx) => {
+                            let _ = SetForegroundWindow(hwnd);
+                            let _ = SetFocus(hwnd);
+                            h.dispatch_action(UiAction::BeginEditQuickDirAt(idx), dip_x);
                         }
                         _ => {
                             if let Some(ci) = card_idx {
