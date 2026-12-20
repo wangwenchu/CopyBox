@@ -392,6 +392,15 @@ mod tests {
     }
 
     #[test]
+    fn test_edge_wake_delay_setting_defaults() {
+        assert_eq!(AppSettings::default().edge_wake_delay_ms, 300);
+        let old: AppSettings = serde_json::from_str("{}").unwrap();
+        assert_eq!(old.edge_wake_delay_ms, 300, "old settings must use default dwell");
+        let custom: AppSettings = serde_json::from_str(r#"{"EdgeWakeDelayMs":1000}"#).unwrap();
+        assert_eq!(custom.edge_wake_delay_ms, 1000);
+    }
+
+    #[test]
     fn test_quick_directory_setting_default() {
         let settings = AppSettings::default();
         assert!(settings.quick_directory.is_empty());

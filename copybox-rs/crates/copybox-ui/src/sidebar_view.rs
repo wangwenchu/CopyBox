@@ -1833,6 +1833,32 @@ pub fn draw_settings_content(
     );
     y += 30.0;
 
+    // Edge hover dwell time before the hidden sidebar wakes up.
+    c.draw_text(
+        tr(&lang, "EdgeWakeDelayLabel"),
+        RectF::new(area.x + pad + 2.0, y, w, 16.0),
+        FontRole::Ui10,
+        th.text_secondary,
+        TextAlign::Left,
+        true,
+    );
+    y += 18.0;
+    let edge_delay = s.edge_wake_delay_ms.clamp(100, 1000);
+    draw_segmented(
+        c,
+        st,
+        th,
+        RectF::new(area.x + pad, y, w, 26.0),
+        &[
+            ("100ms", edge_delay <= 100, UiAction::SetEdgeWakeDelay(100)),
+            ("300ms", edge_delay > 100 && edge_delay <= 300, UiAction::SetEdgeWakeDelay(300)),
+            ("600ms", edge_delay > 300 && edge_delay <= 600, UiAction::SetEdgeWakeDelay(600)),
+            ("1s", edge_delay > 600, UiAction::SetEdgeWakeDelay(1000)),
+        ],
+        hover_in,
+    );
+    y += 32.0;
+
     // Monitor Strategy
     c.draw_text(
         tr(&lang, "MonitorStrategyLabel"),

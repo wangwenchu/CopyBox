@@ -145,6 +145,7 @@ pub enum UiAction {
     ToggleCtrlRightToggle,
     SetLanguage(&'static str),
     SetDockEdge(&'static str),
+    SetEdgeWakeDelay(i32),
     SetMonitorStrategy(&'static str),
     SliderSidebarHeight,
     SetSidebarHeight(i32),

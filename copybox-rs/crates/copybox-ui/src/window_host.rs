@@ -340,7 +340,7 @@ struct WindowHost {
     hover_pt: Option<(f32, f32)>,
     tracking_mouse: bool,
     drag_candidate: Option<(usize, i32, i32)>,
-    edge_dwell_ticks: u8,
+    edge_dwell_start: Option<Instant>,
     outside_hover_ticks: u8,
     mouse_entered_after_show: bool,
     last_hide_at: Instant,
@@ -1060,7 +1060,7 @@ impl WindowHost {
                 | GetAsyncKeyState(VK_RBUTTON.0 as i32)) as u16
                 & 0x8000)
                 != 0;
-            self.edge_dwell_ticks = 0;
+            self.edge_dwell_start = None;
             let _ = SetTimer(self.hwnd, TIMER_MEM_REFRESH, 2000, None);
             if self.is_sidebar() {
                 let _ = SetTimer(self.hwnd, TIMER_CLICK_OUTSIDE, 25, None);
@@ -1240,7 +1240,7 @@ impl WindowHost {
 
     fn poll_edge_wake(&mut self) {
         if !self.is_sidebar() || self.in_modal_dialog || self.state.dragging_slider.is_some() {
-            self.edge_dwell_ticks = 0;
+            self.edge_dwell_start = None;
             self.outside_hover_ticks = 0;
             return;
         }
@@ -1255,7 +1255,7 @@ impl WindowHost {
         if !self.visible {
             self.outside_hover_ticks = 0;
             if self.last_hide_at.elapsed().as_millis() < 350 || s.is_manual_dnd_mode {
-                self.edge_dwell_ticks = 0;
+                self.edge_dwell_start = None;
                 return;
             }
             let mon = get_target_monitor_bounds(&s.monitor_strategy);
@@ -1280,9 +1280,10 @@ impl WindowHost {
 
             if in_y {
                 if let Some(side_left) = triggered_side {
-                    self.edge_dwell_ticks = self.edge_dwell_ticks.saturating_add(1);
-                    if self.edge_dwell_ticks >= 2 {
-                        self.edge_dwell_ticks = 0;
+                    let dwell_ms = s.edge_wake_delay_ms.clamp(50, 5000) as u128;
+                    let dwell_start = self.edge_dwell_start.get_or_insert_with(Instant::now);
+                    if dwell_start.elapsed().as_millis() >= dwell_ms {
+                        self.edge_dwell_start = None;
                         if s.enable_fullscreen_dnd && is_foreground_fullscreen_or_game() {
                             return;
                         }
@@ -1294,13 +1295,13 @@ impl WindowHost {
                     return;
                 }
             }
-            self.edge_dwell_ticks = 0;
+            self.edge_dwell_start = None;
             return;
         }
 
         // Scenario 2 (matches v3.9.0 SidebarWindow.xaml.cs, works 100% even over Admin/UIPI windows!):
         // When Sidebar is visible & unpinned, retract automatically once cursor moves away from the drawer!
-        self.edge_dwell_ticks = 0;
+        self.edge_dwell_start = None;
         if self.state.is_pinned
             || self.state.sidebar_view == SidebarView::Settings
             || self.state.overlay != ActiveOverlay::None
@@ -2425,6 +2426,11 @@ impl WindowHost {
                 let mon = get_target_monitor_bounds(&strat);
                 self.resolve_dock_left_for_cursor(&mon);
                 self.apply_sidebar_geometry_live();
+            }
+            UiAction::SetEdgeWakeDelay(ms) => {
+                self.state.settings_mgr.settings.edge_wake_delay_ms = ms.clamp(50, 5000);
+                self.edge_dwell_start = None;
+                let _ = self.state.settings_mgr.save();
             }
             UiAction::SetMonitorStrategy(strat) => {
                 self.clear_manual_position();
@@ -4142,7 +4148,7 @@ pub fn run_app(
             hover_pt: None,
             tracking_mouse: false,
             drag_candidate: None,
-            edge_dwell_ticks: 0,
+            edge_dwell_start: None,
             outside_hover_ticks: 0,
             mouse_entered_after_show: false,
             last_hide_at: if start_silent {

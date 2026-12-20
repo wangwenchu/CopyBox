@@ -432,6 +432,19 @@ mod tests {
             )),
             "edge auto-wake toggle must be visible in General settings"
         );
+        let delay_options: Vec<_> = st
+            .hit_zones
+            .iter()
+            .filter_map(|z| match &z.action {
+                crate::state::UiAction::SetEdgeWakeDelay(ms) => Some(*ms),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            delay_options,
+            vec![100, 300, 600, 1000],
+            "edge hover delay presets must be visible in General settings"
+        );
 
         // 4b. Quick-layout "Manage modules" overlay: all rows fit and Done stays clear
         st.sidebar_view = SidebarView::Actions;
