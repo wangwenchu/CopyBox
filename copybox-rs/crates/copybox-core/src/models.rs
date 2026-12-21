@@ -51,7 +51,8 @@ pub struct AppSettings {
     pub ignore_password_managers: bool,
     pub custom_privacy_blacklist: String,
     pub deduplicate_on_copy: bool,
-    pub trim_trailing_whitespace_on_copy: bool,
+    #[serde(alias = "TrimTrailingWhitespaceOnCopy")]
+    pub trim_whitespace_on_copy: bool,
     pub auto_convert_image_to_web_p: bool,
     pub max_history_count: i32,
     pub max_save_days: i32,
@@ -108,7 +109,7 @@ impl Default for AppSettings {
             ignore_password_managers: true,
             custom_privacy_blacklist: String::new(),
             deduplicate_on_copy: true,
-            trim_trailing_whitespace_on_copy: true,
+            trim_whitespace_on_copy: true,
             auto_convert_image_to_web_p: false,
             max_history_count: 1000,
             max_save_days: 1,

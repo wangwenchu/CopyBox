@@ -458,7 +458,7 @@ mod tests {
         assert!(
             st.hit_zones.iter().any(|z| matches!(
                 z.action,
-                crate::state::UiAction::ToggleTrimTrailingWhitespace
+                crate::state::UiAction::ToggleTrimWhitespace
             )),
             "trailing whitespace toggle must be visible in Clipboard settings"
         );

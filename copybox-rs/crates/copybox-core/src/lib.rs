@@ -398,6 +398,14 @@ mod tests {
         assert_eq!(old.edge_wake_delay_ms, 300, "old settings must use default dwell");
         let custom: AppSettings = serde_json::from_str(r#"{"EdgeWakeDelayMs":1000}"#).unwrap();
         assert_eq!(custom.edge_wake_delay_ms, 1000);
+
+        assert!(AppSettings::default().trim_whitespace_on_copy);
+        let legacy: AppSettings =
+            serde_json::from_str(r#"{"TrimTrailingWhitespaceOnCopy":false}"#).unwrap();
+        assert!(
+            !legacy.trim_whitespace_on_copy,
+            "old trailing-only setting must still be honored"
+        );
     }
 
     #[test]

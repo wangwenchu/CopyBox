@@ -2146,10 +2146,10 @@ pub fn draw_settings_content(
         st,
         th,
         RectF::new(area.x + pad, y, w, 28.0),
-        tr(&lang, "ChkTrimTrailingWhitespace"),
-        s.trim_trailing_whitespace_on_copy,
+        tr(&lang, "ChkTrimWhitespace"),
+        s.trim_whitespace_on_copy,
         hover_in,
-        UiAction::ToggleTrimTrailingWhitespace,
+        UiAction::ToggleTrimWhitespace,
     );
     y += 32.0;
 
