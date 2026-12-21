@@ -164,6 +164,7 @@ pub enum UiAction {
     ToggleAutoMask,
     ToggleIgnorePwdManagers,
     ToggleDeduplicate,
+    ToggleTrimTrailingWhitespace,
     SetMaxHistory(i32),
     SetMaxSaveDays(i32),
     ApplyMaxSaveDays,

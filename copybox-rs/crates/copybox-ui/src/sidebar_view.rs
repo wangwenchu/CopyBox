@@ -2141,6 +2141,18 @@ pub fn draw_settings_content(
     );
     y += 32.0;
 
+    draw_toggle_row(
+        c,
+        st,
+        th,
+        RectF::new(area.x + pad, y, w, 28.0),
+        tr(&lang, "ChkTrimTrailingWhitespace"),
+        s.trim_trailing_whitespace_on_copy,
+        hover_in,
+        UiAction::ToggleTrimTrailingWhitespace,
+    );
+    y += 32.0;
+
     draw_segmented(
         c,
         st,

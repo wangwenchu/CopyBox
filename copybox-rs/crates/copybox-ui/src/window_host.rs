@@ -2532,6 +2532,11 @@ impl WindowHost {
                 s.deduplicate_on_copy = !s.deduplicate_on_copy;
                 let _ = self.state.settings_mgr.save();
             }
+            UiAction::ToggleTrimTrailingWhitespace => {
+                let s = &mut self.state.settings_mgr.settings;
+                s.trim_trailing_whitespace_on_copy = !s.trim_trailing_whitespace_on_copy;
+                let _ = self.state.settings_mgr.save();
+            }
             UiAction::SetMaxHistory(n) => {
                 self.state.settings_mgr.settings.max_history_count = n;
                 let _ = self.state.settings_mgr.save();

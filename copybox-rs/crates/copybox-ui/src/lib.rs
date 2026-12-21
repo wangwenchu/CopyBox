@@ -450,6 +450,19 @@ mod tests {
             vec![100, 300, 600, 1000],
             "edge hover delay presets must be visible in General settings"
         );
+        st.settings_category = 1;
+        gfx.render_offscreen_png(360, 720, 1.5, &out_dir.join("sidebar_settings.png"), |c| {
+            render_sidebar(c, &mut st, 360.0, 720.0, None);
+        })
+        .unwrap();
+        assert!(
+            st.hit_zones.iter().any(|z| matches!(
+                z.action,
+                crate::state::UiAction::ToggleTrimTrailingWhitespace
+            )),
+            "trailing whitespace toggle must be visible in Clipboard settings"
+        );
+        st.settings_category = 0;
 
         // 4b. Quick-layout "Manage modules" overlay: all rows fit and Done stays clear
         st.sidebar_view = SidebarView::Actions;

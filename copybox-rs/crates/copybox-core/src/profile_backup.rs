@@ -25,6 +25,7 @@ pub struct ProfileBackupPackage {
     pub action_module_order: Vec<String>,
     pub bat_script_directory: String,
     pub deduplicate_on_copy: bool,
+    pub trim_trailing_whitespace_on_copy: bool,
     pub max_history_count: i32,
     pub max_save_days: i32,
     pub custom_save_days: i32,
@@ -51,6 +52,7 @@ impl Default for ProfileBackupPackage {
                 .collect(),
             bat_script_directory: String::new(),
             deduplicate_on_copy: true,
+            trim_trailing_whitespace_on_copy: true,
             max_history_count: 1000,
             max_save_days: 1,
             custom_save_days: 14,
@@ -83,6 +85,7 @@ pub fn export_package(
         action_module_order: s.action_module_order.clone(),
         bat_script_directory: s.bat_script_directory.clone(),
         deduplicate_on_copy: s.deduplicate_on_copy,
+        trim_trailing_whitespace_on_copy: s.trim_trailing_whitespace_on_copy,
         max_history_count: s.max_history_count,
         max_save_days: s.max_save_days,
         custom_save_days: s.custom_save_days,
@@ -158,6 +161,7 @@ pub fn import_package(
         settings_mgr.settings.bat_script_directory = pkg.bat_script_directory;
     }
     settings_mgr.settings.deduplicate_on_copy = pkg.deduplicate_on_copy;
+    settings_mgr.settings.trim_trailing_whitespace_on_copy = pkg.trim_trailing_whitespace_on_copy;
     settings_mgr.settings.max_history_count = pkg.max_history_count;
     settings_mgr.settings.max_save_days = normalize_max_save_days(pkg.max_save_days);
     settings_mgr.settings.custom_save_days = normalize_max_save_days(pkg.custom_save_days);

@@ -35,7 +35,12 @@ mod tests {
             "你好世界 CopyBox v4.0 测试"
         );
 
+        assert_eq!(
+            clipboard::trim_line_trailing_whitespace("  first  \r\nsecond\t \nthird\t"),
+            "  first\r\nsecond\nthird"
+        );
         let mut s = AppSettings::default();
+        assert!(s.trim_trailing_whitespace_on_copy);
         s.custom_privacy_blacklist = "SecApp.exe, MyVault".to_string();
         assert!(clipboard::is_process_blacklisted("1Password", &s));
         assert!(clipboard::is_process_blacklisted("SecApp", &s));

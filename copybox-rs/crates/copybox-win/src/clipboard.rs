@@ -195,6 +195,25 @@ pub fn set_clipboard_text(text: &str) -> bool {
     }
 }
 
+/// Removes spaces/tabs at the end of every line while preserving CRLF/LF and leading indent.
+pub fn trim_line_trailing_whitespace(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for line in text.split_inclusive('\n') {
+        if let Some(rest) = line.strip_suffix('\n') {
+            let (body, cr) = match rest.strip_suffix('\r') {
+                Some(body) => (body, "\r"),
+                None => (rest, ""),
+            };
+            out.push_str(body.trim_end_matches([' ', '\t']));
+            out.push_str(cr);
+            out.push('\n');
+        } else {
+            out.push_str(line.trim_end_matches([' ', '\t']));
+        }
+    }
+    out
+}
+
 pub fn set_clipboard_file_drop(paths: &[String]) -> bool {
     if paths.is_empty() || !open_clipboard_retry(None) {
         return false;
@@ -360,7 +379,18 @@ pub fn capture_current_clipboard(
     };
 
     match raw {
-        RawClip::Text(text) => {
+        RawClip::Text(raw_text) => {
+            let text = if settings.trim_trailing_whitespace_on_copy {
+                let cleaned = trim_line_trailing_whitespace(&raw_text);
+                if cleaned != raw_text {
+                    // Keep the system clipboard (plain Ctrl+V) in sync with the saved item.
+                    guard.suppress_internal(1200);
+                    let _ = set_clipboard_text(&cleaned);
+                }
+                cleaned
+            } else {
+                raw_text
+            };
             let hash = sha256_hex(text.as_bytes());
             let is_code = detect_is_code(&text);
             let mut summary: String = text.split_whitespace().collect::<Vec<_>>().join(" ");
