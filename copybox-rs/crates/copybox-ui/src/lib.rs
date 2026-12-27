@@ -152,6 +152,32 @@ mod tests {
             )),
             "clipboard search box must stay hidden until Ctrl+F"
         );
+        let card_pin_zones: Vec<_> = st
+            .hit_zones
+            .iter()
+            .filter(|z| matches!(z.action, UiAction::CardTogglePin(_)))
+            .collect();
+        assert_eq!(
+            card_pin_zones.len(),
+            st.cards.len(),
+            "every sidebar card must expose exactly one pin button"
+        );
+        assert!(
+            !st.hit_zones.iter().any(|z| matches!(
+                z.action,
+                UiAction::CardCopy(_) | UiAction::CardAssignTagMenu(_)
+            )),
+            "sidebar cards must not render the old bottom action row"
+        );
+        let card_pin = card_pin_zones[0].rect;
+        let hit_card_pin = st
+            .hit_test(card_pin.x + card_pin.w * 0.5, card_pin.y + card_pin.h * 0.5)
+            .map(|(_, z)| z.action.clone());
+        assert_eq!(
+            hit_card_pin,
+            Some(UiAction::CardTogglePin(st.cards[0].id)),
+            "bottom-right pin button must be clickable"
+        );
         let hit_multi = st.hit_test(334.0, 65.0).map(|(_, z)| z.action.clone());
         assert_eq!(
             hit_multi,

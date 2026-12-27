@@ -278,6 +278,31 @@ pub fn show_card_context_menu(
     }
 }
 
+/// Minimal right-click menu for a clipboard card: delete only.
+pub fn show_card_delete_menu(hwnd: HWND, lang: &str) -> bool {
+    unsafe {
+        let Ok(hmenu) = CreatePopupMenu() else {
+            return false;
+        };
+        let label = to_wide(tr(lang, "MenuDelete"));
+        let _ = AppendMenuW(hmenu, MF_STRING, CMD_DELETE as usize, PCWSTR(label.as_ptr()));
+        let mut pt = POINT::default();
+        let _ = GetCursorPos(&mut pt);
+        let _ = SetForegroundWindow(hwnd);
+        let cmd = TrackPopupMenuEx(
+            hmenu,
+            (TPM_LEFTALIGN | TPM_TOPALIGN | TPM_RETURNCMD).0,
+            pt.x,
+            pt.y,
+            hwnd,
+            None,
+        )
+        .0 as u32;
+        let _ = DestroyMenu(hmenu);
+        cmd == CMD_DELETE
+    }
+}
+
 pub fn show_tag_assign_menu(
     hwnd: HWND,
     lang: &str,

@@ -374,16 +374,7 @@ fn draw_sidebar_clip_card(
     } else {
         format!("{rel} · 来自 {}", item.source_app)
     };
-    let mut meta_x = rect.x + pad;
-    if item.is_pinned {
-        draw_icon(
-            c,
-            IconKind::Pin,
-            RectF::new(meta_x, top_y + 1.0, 11.0, 11.0),
-            th.accent,
-        );
-        meta_x += 15.0;
-    }
+    let meta_x = rect.x + pad;
     c.draw_text(
         &meta,
         RectF::new(meta_x, top_y, rect.w * 0.60 - (meta_x - rect.x - pad), 14.0),
@@ -432,8 +423,8 @@ fn draw_sidebar_clip_card(
     };
 
     let body_y = rect.y + 26.0;
-    let body_h = (rect.y + rect.h - 30.0 - body_y).max(18.0);
-    let body = RectF::new(rect.x + pad, body_y, rect.w - pad * 2.0, body_h);
+    let body_h = (rect.y + rect.h - 8.0 - body_y).max(18.0);
+    let body = RectF::new(rect.x + pad, body_y, rect.w - pad * 2.0 - 28.0, body_h);
 
     if item.is_image() {
         let thumb_w = 40.0;
@@ -492,73 +483,19 @@ fn draw_sidebar_clip_card(
         );
     }
 
-    let actions_y = rect.y + rect.h - 26.0;
-    c.draw_line(
-        rect.x + pad,
-        actions_y,
-        rect.x + rect.w - pad,
-        actions_y,
-        1.0,
-        th.border,
+    // Single fixed pin button at bottom-right; copy on double-click, delete via right-click.
+    let pin_r = RectF::new(rect.x + rect.w - pad - 24.0, rect.y + rect.h - 26.0, 24.0, 20.0);
+    draw_icon_btn(
+        c,
+        st,
+        th,
+        pin_r,
+        IconKind::Pin,
+        item.is_pinned,
+        false,
+        hover_pt.map(|(x, y)| pin_r.contains(x, y)).unwrap_or(false),
+        UiAction::CardTogglePin(item.id),
     );
-    let pin_label = if item.is_pinned {
-        tr(&lang, "MenuUnpin")
-    } else {
-        tr(&lang, "MenuPin")
-    };
-    let mut actions: Vec<(&str, UiAction, bool, bool)> = vec![
-        (tr(&lang, "MenuCopy"), UiAction::CardCopy(item.id), true, false),
-        (pin_label, UiAction::CardTogglePin(item.id), false, item.is_pinned),
-    ];
-    if item.is_code() || item.is_image() {
-        actions.push((
-            tr(&lang, "MiniEdit"),
-            UiAction::CardContextMenu(item.id),
-            false,
-            false,
-        ));
-    }
-    actions.push((
-        tr(&lang, "MenuTooltip"),
-        UiAction::CardAssignTagMenu(item.id),
-        false,
-        false,
-    ));
-
-    let mut bx = rect.x + pad;
-    for (label, action, primary, pinned) in actions {
-        let bw = c.gfx.measure_text_width(label, FontRole::Ui105) + 14.0;
-        let br = RectF::new(bx, actions_y + 4.0, bw, 18.0);
-        if primary {
-            c.fill_rounded_gradient(br, 7.0, th.accent_start, th.accent_end);
-            c.draw_text(
-                label,
-                br,
-                FontRole::Ui105,
-                th.on_accent,
-                TextAlign::Center,
-                true,
-            );
-        } else {
-            c.fill_rounded(br, 7.0, if pinned { th.accent_soft } else { th.card_bg });
-            c.stroke_rounded(
-                br.inset(0.5),
-                7.0,
-                1.0,
-                if pinned { th.accent } else { th.border },
-            );
-            c.draw_text(
-                label,
-                br,
-                FontRole::Ui105,
-                if pinned { th.accent } else { th.text_secondary },
-                TextAlign::Center,
-                true,
-            );
-        }
-        st.push_hit(br, action, true);
-        bx += bw + 4.0;
-    }
 }
 
 fn draw_sidebar_clipboard(
