@@ -278,12 +278,29 @@ pub fn show_card_context_menu(
     }
 }
 
-/// Minimal right-click menu for a clipboard card: delete only.
-pub fn show_card_delete_menu(hwnd: HWND, lang: &str) -> bool {
+/// Compact right-click menu for a clipboard card: open in default browser (for URLs) and delete.
+pub fn show_card_quick_menu(
+    hwnd: HWND,
+    lang: &str,
+    item: &ClipboardItem,
+) -> Option<CardMenuChoice> {
     unsafe {
         let Ok(hmenu) = CreatePopupMenu() else {
-            return false;
+            return None;
         };
+        let has_url =
+            analyze_card_meta(&item.content, item.is_image(), item.is_file())
+                .extracted_url
+                .is_some();
+        if has_url {
+            let label = to_wide(tr(lang, "MenuOpenInBrowser"));
+            let _ = AppendMenuW(
+                hmenu,
+                MF_STRING,
+                CMD_OPEN_URL as usize,
+                PCWSTR(label.as_ptr()),
+            );
+        }
         let label = to_wide(tr(lang, "MenuDelete"));
         let _ = AppendMenuW(hmenu, MF_STRING, CMD_DELETE as usize, PCWSTR(label.as_ptr()));
         let mut pt = POINT::default();
@@ -299,7 +316,11 @@ pub fn show_card_delete_menu(hwnd: HWND, lang: &str) -> bool {
         )
         .0 as u32;
         let _ = DestroyMenu(hmenu);
-        cmd == CMD_DELETE
+        match cmd {
+            CMD_OPEN_URL if has_url => Some(CardMenuChoice::OpenUrl),
+            CMD_DELETE => Some(CardMenuChoice::Delete),
+            _ => None,
+        }
     }
 }
 

@@ -87,7 +87,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
 use crate::centered_view::render_centered;
 use crate::context_menu::{
-    confirm_dialog, pick_folder, pick_open_file, pick_save_file, show_card_delete_menu,
+    confirm_dialog, pick_folder, pick_open_file, pick_save_file, show_card_quick_menu,
     show_clipboard_context_menu, show_tag_assign_menu, show_tag_delete_menu, CardMenuChoice,
     ClipboardContextChoice,
 };
@@ -2135,12 +2135,18 @@ impl WindowHost {
                 }
             }
             UiAction::CardContextMenu(id) => {
-                if self.find_card_by_id(id).is_some() {
+                if let Some(it) = self.find_card_by_id(id) {
                     self.in_modal_dialog = true;
-                    let confirm_delete = show_card_delete_menu(self.hwnd, &lang);
+                    let choice = show_card_quick_menu(self.hwnd, &lang, &it);
                     self.in_modal_dialog = false;
-                    if confirm_delete {
-                        self.dispatch_action(UiAction::CardDelete(id), 0.0);
+                    match choice {
+                        Some(CardMenuChoice::OpenUrl) => {
+                            self.handle_card_menu_choice(&it, CardMenuChoice::OpenUrl);
+                        }
+                        Some(CardMenuChoice::Delete) => {
+                            self.dispatch_action(UiAction::CardDelete(id), 0.0);
+                        }
+                        _ => {}
                     }
                 }
             }
