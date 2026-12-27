@@ -11,7 +11,7 @@ use copybox_core::lan_crypto::sha256_hex;
 use copybox_core::lan_sync::{LanEvent, LanSyncServer, DEFAULT_HTTP_PORT};
 use copybox_core::macros::{extract_input_prompts, has_input_prompts};
 use copybox_core::models::{
-    normalize_max_save_days, ClipboardItem, CommonTextItem, CustomActionItem,
+    normalize_max_save_days, ClipboardItem, CommonTextItem, CustomActionItem, QuickAppItem,
 };
 use copybox_core::profile_backup::{export_package, import_package};
 use copybox_core::qrcode::encode_to_matrix;
@@ -24,7 +24,7 @@ use copybox_win::clipboard::{
 use copybox_win::hotkey::{
     parse_main_hotkey, register_compat_alt_v_hotkey, register_extra_win_v_hotkey, register_hotkey,
     try_parse_hotkey_gesture, unregister_hotkey, ALT_V_HOTKEY_ID, CUSTOM_ACTION_HOTKEY_BASE,
-    EXT_BATCH_HOTKEY_ID, MAIN_HOTKEY_ID, WIN_V_HOTKEY_ID,
+    EXT_BATCH_HOTKEY_ID, MAIN_HOTKEY_ID, QUICK_APP_HOTKEY_BASE, WIN_V_HOTKEY_ID,
 };
 use copybox_win::media::{control_media, query_current_media, MediaAction, MediaInfo};
 use copybox_win::memory::{get_formatted_memory_usage, trim_working_set};
@@ -346,6 +346,7 @@ struct WindowHost {
     last_hide_at: Instant,
     last_slider_change: Instant,
     registered_custom_hotkeys: usize,
+    registered_quick_app_hotkeys: usize,
     db_dirty: bool,
     chrome_dirty: bool,
     shown_at: Instant,
@@ -554,6 +555,10 @@ impl WindowHost {
             unregister_hotkey(self.hwnd, CUSTOM_ACTION_HOTKEY_BASE + i as i32);
         }
         self.registered_custom_hotkeys = 0;
+        for i in 0..self.registered_quick_app_hotkeys {
+            unregister_hotkey(self.hwnd, QUICK_APP_HOTKEY_BASE + i as i32);
+        }
+        self.registered_quick_app_hotkeys = 0;
 
         let s = &self.state.settings_mgr.settings;
         let (mods, vk) = parse_main_hotkey(&s.hotkey_modifiers, &s.hotkey_key);
@@ -574,6 +579,13 @@ impl WindowHost {
                 let _ = register_hotkey(self.hwnd, CUSTOM_ACTION_HOTKEY_BASE + i as i32, cm, cvk);
             }
             self.registered_custom_hotkeys = i + 1;
+        }
+
+        for (i, app) in s.quick_apps.iter().enumerate() {
+            if let Some((cm, cvk)) = try_parse_hotkey_gesture(&app.hotkey) {
+                let _ = register_hotkey(self.hwnd, QUICK_APP_HOTKEY_BASE + i as i32, cm, cvk);
+            }
+            self.registered_quick_app_hotkeys = i + 1;
         }
     }
 
@@ -2351,6 +2363,68 @@ impl WindowHost {
                 self.state.overlay = ActiveOverlay::AddAction;
                 self.state.focused = FocusedField::AddActionName;
             }
+            UiAction::RunQuickApp(idx) => {
+                if let Some(app) = self.state.settings_mgr.settings.quick_apps.get(idx).cloned() {
+                    if execute_custom_action(&app.as_custom_action()) {
+                        self.state.set_toast(tr(&lang, "QuickAppsToastLaunched"));
+                    }
+                }
+            }
+            UiAction::DeleteQuickApp(idx) => {
+                if idx < self.state.settings_mgr.settings.quick_apps.len() {
+                    self.state.settings_mgr.settings.quick_apps.remove(idx);
+                    let _ = self.state.settings_mgr.save();
+                    self.register_all_hotkeys();
+                }
+            }
+            UiAction::OpenAddQuickAppOverlay => {
+                self.state.add_quick_app_name.clear();
+                self.state.add_quick_app_path.clear();
+                self.state.add_quick_app_hotkey.clear();
+                self.state.overlay = ActiveOverlay::AddQuickApp;
+                self.state.focused = FocusedField::QuickAppName;
+                unsafe {
+                    let _ = SetForegroundWindow(self.hwnd);
+                    let _ = SetFocus(self.hwnd);
+                }
+            }
+            UiAction::BrowseQuickAppPath => {
+                self.in_modal_dialog = true;
+                let picked = pick_open_file(
+                    self.hwnd,
+                    "Executable",
+                    "*.exe;*.lnk;*.bat;*.cmd;*.msc;*.appref-ms",
+                );
+                self.in_modal_dialog = false;
+                if let Some(p) = picked {
+                    let path = p.to_string_lossy().into_owned();
+                    self.state.add_quick_app_path.set_text(&path);
+                    if self.state.add_quick_app_name.text.trim().is_empty() {
+                        let stem = p
+                            .file_stem()
+                            .map(|s| s.to_string_lossy().into_owned())
+                            .unwrap_or_default();
+                        self.state.add_quick_app_name.set_text(&stem);
+                    }
+                }
+            }
+            UiAction::AddQuickAppSave => {
+                let name = self.state.add_quick_app_name.text.trim().to_string();
+                let path = self.state.add_quick_app_path.text.trim().to_string();
+                let hk = self.state.add_quick_app_hotkey.text.trim().to_string();
+                if !name.is_empty() && !path.is_empty() {
+                    let mut item = QuickAppItem::default();
+                    item.name = name;
+                    item.path = path;
+                    item.hotkey = hk;
+                    self.state.settings_mgr.settings.quick_apps.push(item);
+                    let _ = self.state.settings_mgr.save();
+                    self.register_all_hotkeys();
+                    self.state.set_toast(tr(&lang, "QuickAppsToastAdded"));
+                }
+                self.state.overlay = ActiveOverlay::None;
+                self.state.focused = FocusedField::None;
+            }
             UiAction::CopyCommonText(idx) => {
                 if let Some(item) = self.state.settings_mgr.settings.common_texts.get(idx).cloned() {
                     let text = item.copy_text();
@@ -3231,6 +3305,11 @@ unsafe extern "system" fn main_wnd_proc(
                     h.toggle_window();
                 } else if id == EXT_BATCH_HOTKEY_ID {
                     h.toggle_external_batch();
+                } else if id >= QUICK_APP_HOTKEY_BASE {
+                    let idx = (id - QUICK_APP_HOTKEY_BASE) as usize;
+                    if let Some(app) = h.state.settings_mgr.settings.quick_apps.get(idx).cloned() {
+                        let _ = execute_custom_action(&app.as_custom_action());
+                    }
                 } else if id >= CUSTOM_ACTION_HOTKEY_BASE {
                     let idx = (id - CUSTOM_ACTION_HOTKEY_BASE) as usize;
                     if let Some(act) = h.state.settings_mgr.settings.custom_actions.get(idx).cloned() {
@@ -3731,6 +3810,9 @@ unsafe extern "system" fn main_wnd_proc(
                             FocusedField::AddActionName => FocusedField::AddActionCmd,
                             FocusedField::AddActionCmd => FocusedField::AddActionHotkey,
                             FocusedField::AddActionHotkey => FocusedField::AddActionName,
+                            FocusedField::QuickAppName => FocusedField::QuickAppPath,
+                            FocusedField::QuickAppPath => FocusedField::QuickAppHotkey,
+                            FocusedField::QuickAppHotkey => FocusedField::QuickAppName,
                             FocusedField::CommonTextEditor => FocusedField::CommonTextEditor,
                             other => other,
                         };
@@ -3762,6 +3844,12 @@ unsafe extern "system" fn main_wnd_proc(
                             | FocusedField::AddActionCmd
                             | FocusedField::AddActionHotkey => {
                                 h.dispatch_action(UiAction::AddActionSave, 0.0);
+                                return LRESULT(0);
+                            }
+                            FocusedField::QuickAppName
+                            | FocusedField::QuickAppPath
+                            | FocusedField::QuickAppHotkey => {
+                                h.dispatch_action(UiAction::AddQuickAppSave, 0.0);
                                 return LRESULT(0);
                             }
                             FocusedField::MaxSaveDays => {
@@ -4034,6 +4122,9 @@ unsafe extern "system" fn main_wnd_proc(
                 for i in 0..h.registered_custom_hotkeys {
                     unregister_hotkey(hwnd, CUSTOM_ACTION_HOTKEY_BASE + i as i32);
                 }
+                for i in 0..h.registered_quick_app_hotkeys {
+                    unregister_hotkey(hwnd, QUICK_APP_HOTKEY_BASE + i as i32);
+                }
                 let _ = KillTimer(hwnd, TIMER_EDGE_POLL);
                 let _ = KillTimer(hwnd, TIMER_MEM_REFRESH);
                 let _ = KillTimer(hwnd, TIMER_HW_SYNC);
@@ -4192,6 +4283,7 @@ pub fn run_app(
             },
             last_slider_change: Instant::now() - Duration::from_secs(10),
             registered_custom_hotkeys: 0,
+            registered_quick_app_hotkeys: 0,
             db_dirty: false,
             chrome_dirty: true,
             shown_at: Instant::now(),

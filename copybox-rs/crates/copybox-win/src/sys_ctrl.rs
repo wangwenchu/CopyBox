@@ -300,7 +300,7 @@ pub fn execute_custom_action(action: &CustomActionItem) -> bool {
         } else {
             PCWSTR(w_args.as_ptr())
         };
-        let _ = ShellExecuteW(
+        let res = ShellExecuteW(
             HWND::default(),
             w!("open"),
             PCWSTR(w_target.as_ptr()),
@@ -308,8 +308,8 @@ pub fn execute_custom_action(action: &CustomActionItem) -> bool {
             None,
             SW_SHOWNORMAL,
         );
+        (res.0 as isize) > 32
     }
-    false
 }
 
 pub fn run_bat_script(script_path: &Path) -> bool {

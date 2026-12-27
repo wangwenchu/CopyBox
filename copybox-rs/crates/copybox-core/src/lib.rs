@@ -25,7 +25,9 @@ mod tests {
 
     use super::*;
     use crate::database::DatabaseService;
-    use crate::models::{AppSettings, ClipboardItem, ACTION_MODULE_QUICK_DIR};
+    use crate::models::{
+        AppSettings, ClipboardItem, ACTION_MODULE_QUICK_APPS, ACTION_MODULE_QUICK_DIR,
+    };
     use crate::settings::SettingsManager;
 
     fn temp_dir(tag: &str) -> std::path::PathBuf {
@@ -472,6 +474,32 @@ mod tests {
             !legacy.trim_whitespace_on_copy,
             "old trailing-only setting must still be honored"
         );
+    }
+
+    #[test]
+    fn test_quick_apps_defaults_and_custom_action_conversion() {
+        let settings = AppSettings::default();
+        assert_eq!(settings.quick_apps.len(), 3);
+        assert_eq!(
+            settings
+                .normalized_action_module_order()
+                .first()
+                .map(String::as_str),
+            Some(ACTION_MODULE_QUICK_APPS)
+        );
+        let legacy: AppSettings = serde_json::from_str("{}").unwrap();
+        assert_eq!(legacy.quick_apps.len(), 3, "old settings must get default apps");
+
+        let custom: AppSettings = serde_json::from_str(
+            r#"{"QuickApps":[{"Name":"VS Code","Path":"C:\\Code.exe","Hotkey":"Ctrl+Alt+V"}]}"#,
+        )
+        .unwrap();
+        assert_eq!(custom.quick_apps.len(), 1);
+        assert_eq!(custom.quick_apps[0].name, "VS Code");
+        let act = custom.quick_apps[0].as_custom_action();
+        assert_eq!(act.command_or_path, r"C:\Code.exe");
+        assert_eq!(act.hotkey, "Ctrl+Alt+V");
+        assert!(act.activate_existing_instance);
     }
 
     #[test]

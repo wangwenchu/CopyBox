@@ -12,7 +12,9 @@ pub const ACTION_MODULE_CUSTOM_ACTIONS: &str = "actions";
 pub const ACTION_MODULE_COMMON_TEXTS: &str = "common_texts";
 pub const ACTION_MODULE_QUICK_DIR: &str = "quick_dir";
 pub const ACTION_MODULE_BAT_SCRIPTS: &str = "bat_scripts";
-pub const DEFAULT_ACTION_MODULE_ORDER: [&str; 8] = [
+pub const ACTION_MODULE_QUICK_APPS: &str = "quick_apps";
+pub const DEFAULT_ACTION_MODULE_ORDER: [&str; 9] = [
+    ACTION_MODULE_QUICK_APPS,
     ACTION_MODULE_MEDIA,
     ACTION_MODULE_SCRATCHPAD,
     ACTION_MODULE_QUICK_DIR,
@@ -82,6 +84,7 @@ pub struct AppSettings {
     pub bat_script_directory: String,
 
     pub custom_actions: Vec<CustomActionItem>,
+    pub quick_apps: Vec<QuickAppItem>,
     pub common_texts: Vec<CommonTextItem>,
     pub hidden_action_modules: Vec<String>,
     pub action_module_order: Vec<String>,
@@ -160,6 +163,23 @@ impl Default for AppSettings {
                     command_or_path: "taskmgr".to_string(),
                     activate_existing_instance: true,
                     hotkey: String::new(),
+                },
+            ],
+            quick_apps: vec![
+                QuickAppItem {
+                    name: "计算器".to_string(),
+                    path: "calc".to_string(),
+                    ..Default::default()
+                },
+                QuickAppItem {
+                    name: "记事本".to_string(),
+                    path: "notepad".to_string(),
+                    ..Default::default()
+                },
+                QuickAppItem {
+                    name: "资源管理器".to_string(),
+                    path: "explorer".to_string(),
+                    ..Default::default()
                 },
             ],
             common_texts: Vec::new(),
@@ -254,6 +274,39 @@ impl Default for CustomActionItem {
             command_or_path: String::new(),
             activate_existing_instance: true,
             hotkey: String::new(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "PascalCase", default)]
+pub struct QuickAppItem {
+    pub id: String,
+    pub name: String,
+    pub path: String,
+    pub hotkey: String,
+}
+
+impl Default for QuickAppItem {
+    fn default() -> Self {
+        Self {
+            id: Uuid::new_v4().simple().to_string(),
+            name: String::new(),
+            path: String::new(),
+            hotkey: String::new(),
+        }
+    }
+}
+
+impl QuickAppItem {
+    pub fn as_custom_action(&self) -> CustomActionItem {
+        CustomActionItem {
+            id: self.id.clone(),
+            name: self.name.clone(),
+            icon: String::new(),
+            command_or_path: self.path.clone(),
+            activate_existing_instance: true,
+            hotkey: self.hotkey.clone(),
         }
     }
 }

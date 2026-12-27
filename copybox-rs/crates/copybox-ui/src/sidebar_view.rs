@@ -3,7 +3,8 @@ use copybox_core::sensitive::inspect_and_mask;
 use copybox_core::models::{
     ClipboardItem, ACTION_MODULE_BAT_SCRIPTS, ACTION_MODULE_COMMON_TEXTS,
     ACTION_MODULE_CUSTOM_ACTIONS, ACTION_MODULE_HARDWARE, ACTION_MODULE_MEDIA,
-    ACTION_MODULE_QUICK_DIR, ACTION_MODULE_SCRATCHPAD, ACTION_MODULE_SYSTEM,
+    ACTION_MODULE_QUICK_APPS, ACTION_MODULE_QUICK_DIR, ACTION_MODULE_SCRATCHPAD,
+    ACTION_MODULE_SYSTEM,
 };
 use copybox_core::theme::Rgba;
 
@@ -847,6 +848,108 @@ fn draw_sidebar_actions(
 
     let module_order = st.settings_mgr.settings.normalized_action_module_order();
     for module_id in module_order {
+        // Module: Quick launch apps
+        if module_id == ACTION_MODULE_QUICK_APPS
+            && st.settings_mgr.settings.action_module_visible(ACTION_MODULE_QUICK_APPS)
+        {
+            c.draw_text(
+                tr(&lang, "QuickAppsTitle"),
+                RectF::new(area.x + pad + 2.0, y, w - 88.0, 24.0),
+                FontRole::Ui105,
+                th.text_secondary,
+                TextAlign::Left,
+                true,
+            );
+            let add_r = RectF::new(area.x + pad + w - 84.0, y, 84.0, 24.0);
+            draw_pill_btn(
+                c,
+                st,
+                th,
+                add_r,
+                tr(&lang, "QuickAppsAdd"),
+                false,
+                false,
+                false,
+                hover_pt.map(|(x, y)| add_r.contains(x, y)).unwrap_or(false),
+                UiAction::OpenAddQuickAppOverlay,
+            );
+            y += 30.0;
+
+            let apps = st.settings_mgr.settings.quick_apps.clone();
+            if apps.is_empty() {
+                c.draw_text(
+                    tr(&lang, "QuickAppsEmpty"),
+                    RectF::new(area.x + pad + 2.0, y + 2.0, w - 4.0, 22.0),
+                    FontRole::Ui10,
+                    th.text_tertiary,
+                    TextAlign::Left,
+                    true,
+                );
+                y += 30.0;
+            } else {
+                let avail_h = (area.y + area.h - y - 8.0).max(20.0);
+                let avail_r = RectF::new(area.x, y, area.w, avail_h);
+                c.push_clip(avail_r);
+                st.push_hit_clip(avail_r);
+                for (i, app) in apps.iter().enumerate() {
+                    let row_r = RectF::new(area.x + pad, y, w, 40.0);
+                    if row_r.y + row_r.h > area.y + area.h {
+                        break;
+                    }
+                    let hov = hover_pt.map(|(x, y)| row_r.contains(x, y)).unwrap_or(false);
+                    c.fill_rounded(row_r, 10.0, if hov { th.card_hover } else { th.card_bg });
+                    c.stroke_rounded(row_r.inset(0.5), 10.0, 1.0, th.border);
+                    c.draw_text(
+                        &app.name,
+                        RectF::new(row_r.x + 12.0, row_r.y + 3.0, row_r.w - 58.0, 18.0),
+                        FontRole::Ui115Med,
+                        th.text_primary,
+                        TextAlign::Left,
+                        true,
+                    );
+                    c.draw_text(
+                        &app.path,
+                        RectF::new(row_r.x + 12.0, row_r.y + 21.0, row_r.w - 58.0, 15.0),
+                        FontRole::Ui10,
+                        th.text_tertiary,
+                        TextAlign::Left,
+                        true,
+                    );
+                    if !app.hotkey.is_empty() {
+                        c.draw_text(
+                            &app.hotkey,
+                            RectF::new(row_r.x + row_r.w - 106.0, row_r.y + 3.0, 74.0, 17.0),
+                            FontRole::Mono10,
+                            th.text_secondary,
+                            TextAlign::Right,
+                            true,
+                        );
+                    }
+                    st.push_hit(row_r, UiAction::RunQuickApp(i), true);
+
+                    if hov {
+                        let del_r = RectF::new(row_r.x + row_r.w - 28.0, row_r.y + 9.0, 22.0, 22.0);
+                        let dh = hover_pt.map(|(x, y)| del_r.contains(x, y)).unwrap_or(false);
+                        draw_icon_btn(
+                            c,
+                            st,
+                            th,
+                            del_r,
+                            IconKind::Trash,
+                            false,
+                            true,
+                            dh,
+                            UiAction::DeleteQuickApp(i),
+                        );
+                    }
+                    y += 45.0;
+                }
+                st.pop_hit_clip();
+                c.pop_clip();
+                y += 6.0;
+            }
+        }
+
         // Now Playing Media Bar
         if module_id == ACTION_MODULE_MEDIA
             && st.media.has_media
@@ -2820,6 +2923,101 @@ pub fn draw_active_overlay(
                 UiAction::AddActionSave,
             );
         }
+        ActiveOverlay::AddQuickApp => {
+            let mw = (bounds.w - 36.0).clamp(260.0, 324.0);
+            let mh = 236.0;
+            let mr = RectF::new(
+                bounds.x + (bounds.w - mw) * 0.5,
+                bounds.y + (bounds.h - mh) * 0.5,
+                mw,
+                mh,
+            );
+            c.fill_rounded(mr, 12.0, th.spec.surface.with_alpha(252));
+            c.stroke_rounded(mr.inset(0.5), 12.0, 1.0, th.border);
+            st.push_hit(mr, UiAction::FocusField(FocusedField::None), false);
+
+            c.draw_text(
+                tr(&lang, "QuickAppsAdd"),
+                RectF::new(mr.x + 16.0, mr.y + 12.0, mw - 32.0, 22.0),
+                FontRole::Title13Semi,
+                th.text_primary,
+                TextAlign::Left,
+                true,
+            );
+            draw_text_input(
+                c,
+                st,
+                th,
+                RectF::new(mr.x + 16.0, mr.y + 42.0, mw - 32.0, 30.0),
+                FocusedField::QuickAppName,
+                &st.add_quick_app_name.clone(),
+                tr(&lang, "QuickAppsNamePlaceholder"),
+                None,
+                false,
+            );
+            draw_text_input(
+                c,
+                st,
+                th,
+                RectF::new(mr.x + 16.0, mr.y + 80.0, mw - 32.0, 30.0),
+                FocusedField::QuickAppPath,
+                &st.add_quick_app_path.clone(),
+                tr(&lang, "QuickAppsPathPlaceholder"),
+                None,
+                false,
+            );
+            let browse_r = RectF::new(mr.x + 16.0, mr.y + 116.0, 76.0, 24.0);
+            draw_pill_btn(
+                c,
+                st,
+                th,
+                browse_r,
+                tr(&lang, "QuickAppsBrowse"),
+                false,
+                false,
+                false,
+                hover_pt.map(|(x, y)| browse_r.contains(x, y)).unwrap_or(false),
+                UiAction::BrowseQuickAppPath,
+            );
+            draw_text_input(
+                c,
+                st,
+                th,
+                RectF::new(mr.x + 16.0, mr.y + 146.0, mw - 32.0, 30.0),
+                FocusedField::QuickAppHotkey,
+                &st.add_quick_app_hotkey.clone(),
+                tr(&lang, "QuickAppsHotkeyPlaceholder"),
+                None,
+                false,
+            );
+
+            let cancel_r = RectF::new(mr.x + mw - 148.0, mr.y + mh - 40.0, 62.0, 28.0);
+            let save_r = RectF::new(mr.x + mw - 78.0, mr.y + mh - 40.0, 62.0, 28.0);
+            draw_pill_btn(
+                c,
+                st,
+                th,
+                cancel_r,
+                tr(&lang, "BtnCancel"),
+                false,
+                false,
+                false,
+                hover_pt.map(|(x, y)| cancel_r.contains(x, y)).unwrap_or(false),
+                UiAction::OverlayCancel,
+            );
+            draw_pill_btn(
+                c,
+                st,
+                th,
+                save_r,
+                tr(&lang, "BtnSaveTag"),
+                false,
+                true,
+                false,
+                hover_pt.map(|(x, y)| save_r.contains(x, y)).unwrap_or(false),
+                UiAction::AddQuickAppSave,
+            );
+        }
         ActiveOverlay::ActionsModules => {
             let ordered = st.settings_mgr.settings.normalized_action_module_order();
             let modules: Vec<(String, &'static str)> = ordered
@@ -2829,6 +3027,9 @@ pub fn draw_active_overlay(
                         ACTION_MODULE_MEDIA => (tr(&lang, "ActionModuleMedia"), ACTION_MODULE_MEDIA),
                         ACTION_MODULE_SCRATCHPAD => {
                             (tr(&lang, "ScratchpadTitle"), ACTION_MODULE_SCRATCHPAD)
+                        }
+                        ACTION_MODULE_QUICK_APPS => {
+                            (tr(&lang, "ActionModuleQuickApps"), ACTION_MODULE_QUICK_APPS)
                         }
                         ACTION_MODULE_QUICK_DIR => {
                             (tr(&lang, "ActionModuleQuickDir"), ACTION_MODULE_QUICK_DIR)

@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use crate::database::DatabaseService;
 use crate::models::{
     normalize_max_save_days, now_iso_string, ClipboardItem, CommonTextItem, CustomActionItem,
-    CustomTagItem, DEFAULT_ACTION_MODULE_ORDER,
+    CustomTagItem, QuickAppItem, DEFAULT_ACTION_MODULE_ORDER,
 };
 use crate::settings::SettingsManager;
 use crate::APP_VERSION;
@@ -20,6 +20,7 @@ pub struct ProfileBackupPackage {
     pub custom_tags: Vec<CustomTagItem>,
     pub pinned_and_tagged_snippets: Vec<ClipboardItem>,
     pub custom_actions: Vec<CustomActionItem>,
+    pub quick_apps: Vec<QuickAppItem>,
     pub common_texts: Vec<CommonTextItem>,
     pub hidden_action_modules: Vec<String>,
     pub action_module_order: Vec<String>,
@@ -46,6 +47,7 @@ impl Default for ProfileBackupPackage {
             custom_tags: Vec::new(),
             pinned_and_tagged_snippets: Vec::new(),
             custom_actions: Vec::new(),
+            quick_apps: Vec::new(),
             common_texts: Vec::new(),
             hidden_action_modules: Vec::new(),
             action_module_order: DEFAULT_ACTION_MODULE_ORDER
@@ -83,6 +85,7 @@ pub fn export_package(
         custom_tags: tags,
         pinned_and_tagged_snippets: snippets,
         custom_actions: s.custom_actions.clone(),
+        quick_apps: s.quick_apps.clone(),
         common_texts: s.common_texts.clone(),
         hidden_action_modules: s.hidden_action_modules.clone(),
         action_module_order: s.action_module_order.clone(),
@@ -137,6 +140,22 @@ pub fn import_package(
         if existing_keys.insert(key) {
             settings_mgr.settings.custom_actions.push(act);
             merged_actions += 1;
+        }
+    }
+
+    let mut existing_quick_app_keys: HashSet<String> = settings_mgr
+        .settings
+        .quick_apps
+        .iter()
+        .map(|a| format!("{}|{}", a.name.to_lowercase(), a.path.to_lowercase()))
+        .collect();
+    for app in pkg.quick_apps {
+        if app.name.trim().is_empty() || app.path.trim().is_empty() {
+            continue;
+        }
+        let key = format!("{}|{}", app.name.to_lowercase(), app.path.to_lowercase());
+        if existing_quick_app_keys.insert(key) {
+            settings_mgr.settings.quick_apps.push(app);
         }
     }
 

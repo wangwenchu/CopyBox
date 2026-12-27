@@ -28,6 +28,7 @@ pub enum ActiveOverlay {
     LanSync,
     AddTag,
     AddAction,
+    AddQuickApp,
     CommonTextEditor,
     ActionsModules,
     CenteredSettings,
@@ -48,6 +49,9 @@ pub enum FocusedField {
     AddActionName,
     AddActionCmd,
     AddActionHotkey,
+    QuickAppName,
+    QuickAppPath,
+    QuickAppHotkey,
     CommonTextEditor,
 }
 
@@ -127,6 +131,11 @@ pub enum UiAction {
     RunCustomAction(usize),
     DeleteCustomAction(usize),
     OpenAddActionOverlay,
+    RunQuickApp(usize),
+    DeleteQuickApp(usize),
+    OpenAddQuickAppOverlay,
+    BrowseQuickAppPath,
+    AddQuickAppSave,
     CopyCommonText(usize),
     EditCommonText(usize),
     DeleteCommonText(usize),
@@ -255,6 +264,11 @@ pub struct AppState {
     pub add_action_hotkey: TextFieldState,
     pub add_action_activate: bool,
 
+    // Add Quick App modal fields
+    pub add_quick_app_name: TextFieldState,
+    pub add_quick_app_path: TextFieldState,
+    pub add_quick_app_hotkey: TextFieldState,
+
     // Common Text editor fields
     pub common_text_editor_input: TextFieldState,
     pub editing_common_text_index: Option<usize>,
@@ -358,6 +372,9 @@ impl AppState {
             add_action_cmd: TextFieldState::new(""),
             add_action_hotkey: TextFieldState::new(""),
             add_action_activate: true,
+            add_quick_app_name: TextFieldState::new(""),
+            add_quick_app_path: TextFieldState::new(""),
+            add_quick_app_hotkey: TextFieldState::new(""),
             common_text_editor_input: TextFieldState::new(""),
             editing_common_text_index: None,
             list_scroll_y: 0.0,
@@ -533,6 +550,9 @@ impl AppState {
             FocusedField::AddActionName => Some(&mut self.add_action_name),
             FocusedField::AddActionCmd => Some(&mut self.add_action_cmd),
             FocusedField::AddActionHotkey => Some(&mut self.add_action_hotkey),
+            FocusedField::QuickAppName => Some(&mut self.add_quick_app_name),
+            FocusedField::QuickAppPath => Some(&mut self.add_quick_app_path),
+            FocusedField::QuickAppHotkey => Some(&mut self.add_quick_app_hotkey),
             FocusedField::CommonTextEditor => Some(&mut self.common_text_editor_input),
             FocusedField::None => None,
         }

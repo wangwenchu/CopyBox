@@ -10,6 +10,7 @@ pub const EXT_BATCH_HOTKEY_ID: i32 = 9003;
 pub const WIN_V_HOTKEY_ID: i32 = 9004;
 pub const ALT_V_HOTKEY_ID: i32 = 9005;
 pub const CUSTOM_ACTION_HOTKEY_BASE: i32 = 9100;
+pub const QUICK_APP_HOTKEY_BASE: i32 = 9200;
 
 pub fn try_parse_hotkey_gesture(gesture: &str) -> Option<(u32, u32)> {
     let parts: Vec<&str> = gesture

@@ -264,6 +264,18 @@ mod tests {
         })
         .unwrap();
         assert!(
+            st.hit_zones
+                .iter()
+                .any(|z| z.action == UiAction::OpenAddQuickAppOverlay),
+            "actions page must expose the add quick app button"
+        );
+        assert!(
+            st.hit_zones
+                .iter()
+                .any(|z| z.action == UiAction::RunQuickApp(0)),
+            "quick app row must be clickable to launch"
+        );
+        assert!(
             st.hit_zones.iter().all(|z| !matches!(
                 z.action,
                 UiAction::FocusFieldAt(FocusedField::QuickDir(_))
@@ -373,6 +385,28 @@ mod tests {
         st.quick_dir_inputs.truncate(1);
         st.quick_dir_alias_inputs.truncate(1);
         st.quick_dir_editing = false;
+
+        // 3a. Quick launch app add dialog
+        st.overlay = ActiveOverlay::AddQuickApp;
+        st.focused = FocusedField::QuickAppName;
+        gfx.render_offscreen_png(
+            360,
+            720,
+            1.5,
+            &out_dir.join("sidebar_add_quick_app.png"),
+            |c| {
+                render_sidebar(c, &mut st, 360.0, 720.0, None);
+            },
+        )
+        .unwrap();
+        assert!(
+            st.hit_zones
+                .iter()
+                .any(|z| z.action == UiAction::BrowseQuickAppPath),
+            "add quick app dialog must expose a file picker"
+        );
+        st.overlay = ActiveOverlay::None;
+        st.focused = FocusedField::None;
 
         // 3b. BAT script module: lists only .bat/.cmd file names and exposes double-click targets
         let bat_dir = tmp_dir.join("bat_scripts_ui");
@@ -563,8 +597,8 @@ mod tests {
             .iter()
             .filter(|z| matches!(z.action, UiAction::MoveActionsModule(_, _)))
             .collect();
-        assert_eq!(toggle_zones.len(), 8, "all 8 module rows must be rendered");
-        assert_eq!(move_zones.len(), 16, "every module row must expose up/down buttons");
+        assert_eq!(toggle_zones.len(), 9, "all 9 module rows must be rendered");
+        assert_eq!(move_zones.len(), 18, "every module row must expose up/down buttons");
         for z in toggle_zones.iter().chain(move_zones.iter()) {
             assert!(
                 z.rect.y >= panel_rect.y
@@ -770,6 +804,7 @@ mod tests {
             "sidebar_dark.png",
             "sidebar_light.png",
             "sidebar_actions.png",
+            "sidebar_add_quick_app.png",
             "sidebar_actions_edit.png",
             "sidebar_actions_modules.png",
             "sidebar_actions_bat.png",
