@@ -325,13 +325,13 @@ pub(crate) fn quick_dir_display_label(alias: &str, path: &str) -> String {
 
 fn sidebar_clip_card_height(item: &ClipboardItem) -> f32 {
     if item.is_image() {
-        88.0
+        74.0
     } else if copybox_core::card_meta::parse_color_swatch(&item.content).is_some() {
-        72.0
+        60.0
     } else if item.is_code() {
-        76.0
+        54.0
     } else {
-        72.0
+        52.0
     }
 }
 
@@ -652,7 +652,7 @@ fn draw_sidebar_clipboard(
 
     // Virtualized card list with prototype-style cards.
     let list_r = RectF::new(area.x, y, area.w, (area.y + area.h - y).max(40.0));
-    let gap = 12.0;
+    let gap = 8.0;
     let total_h: f32 = st
         .cards
         .iter()
