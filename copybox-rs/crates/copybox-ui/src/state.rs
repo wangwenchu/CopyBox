@@ -165,6 +165,7 @@ pub enum UiAction {
     ToggleIgnorePwdManagers,
     ToggleDeduplicate,
     ToggleTrimWhitespace,
+    ToggleShowSourceApp,
     SetMaxHistory(i32),
     SetMaxSaveDays(i32),
     ApplyMaxSaveDays,

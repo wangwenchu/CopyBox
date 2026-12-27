@@ -501,6 +501,13 @@ mod tests {
             )),
             "trailing whitespace toggle must be visible in Clipboard settings"
         );
+        assert!(
+            st.hit_zones.iter().any(|z| matches!(
+                z.action,
+                crate::state::UiAction::ToggleShowSourceApp
+            )),
+            "source app toggle must be visible in Clipboard settings"
+        );
         st.settings_category = 0;
 
         // 4b. Quick-layout "Manage modules" overlay: all rows fit and Done stays clear

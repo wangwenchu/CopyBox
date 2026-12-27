@@ -2532,6 +2532,11 @@ impl WindowHost {
                 s.trim_whitespace_on_copy = !s.trim_whitespace_on_copy;
                 let _ = self.state.settings_mgr.save();
             }
+            UiAction::ToggleShowSourceApp => {
+                let s = &mut self.state.settings_mgr.settings;
+                s.show_source_app_on_card = !s.show_source_app_on_card;
+                let _ = self.state.settings_mgr.save();
+            }
             UiAction::SetMaxHistory(n) => {
                 self.state.settings_mgr.settings.max_history_count = n;
                 let _ = self.state.settings_mgr.save();

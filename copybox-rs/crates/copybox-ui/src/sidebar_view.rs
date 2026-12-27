@@ -369,10 +369,10 @@ fn draw_sidebar_clip_card(
     let pad = 12.0;
     let top_y = rect.y + 7.0;
     let rel = format_relative_time(&lang, &item);
-    let meta = if item.source_app.is_empty() {
-        rel
-    } else {
+    let meta = if st.settings_mgr.settings.show_source_app_on_card && !item.source_app.is_empty() {
         format!("{rel} · 来自 {}", item.source_app)
+    } else {
+        rel
     };
     let meta_x = rect.x + pad;
     c.draw_text(
@@ -2089,6 +2089,18 @@ pub fn draw_settings_content(
         s.trim_whitespace_on_copy,
         hover_in,
         UiAction::ToggleTrimWhitespace,
+    );
+    y += 32.0;
+
+    draw_toggle_row(
+        c,
+        st,
+        th,
+        RectF::new(area.x + pad, y, w, 28.0),
+        tr(&lang, "ChkShowSourceApp"),
+        s.show_source_app_on_card,
+        hover_in,
+        UiAction::ToggleShowSourceApp,
     );
     y += 32.0;
 

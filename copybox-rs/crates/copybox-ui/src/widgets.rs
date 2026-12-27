@@ -713,8 +713,11 @@ pub fn draw_card(
         chip_x += 24.0;
     }
 
-    // Source app quiet label when room permits
-    if !item.source_app.is_empty() && !is_hovered {
+    // Source app quiet label when enabled and room permits
+    if st.settings_mgr.settings.show_source_app_on_card
+        && !item.source_app.is_empty()
+        && !is_hovered
+    {
         let avail = (rect.x + rect.w - 86.0 - chip_x).max(0.0);
         if avail > 36.0 {
             c.draw_text(

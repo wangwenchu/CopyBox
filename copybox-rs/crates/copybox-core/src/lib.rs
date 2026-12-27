@@ -400,6 +400,7 @@ mod tests {
         assert_eq!(custom.edge_wake_delay_ms, 1000);
 
         assert!(AppSettings::default().trim_whitespace_on_copy);
+        assert!(!AppSettings::default().show_source_app_on_card);
         let legacy: AppSettings =
             serde_json::from_str(r#"{"TrimTrailingWhitespaceOnCopy":false}"#).unwrap();
         assert!(

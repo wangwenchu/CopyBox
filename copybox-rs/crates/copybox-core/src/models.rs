@@ -70,6 +70,7 @@ pub struct AppSettings {
     pub monitor_strategy: String,
     pub auto_mask_sensitive_data: bool,
     pub enable_hover_preview: bool,
+    pub show_source_app_on_card: bool,
     pub multi_copy_separator: String,
 
     pub backdrop_material: String,
@@ -126,6 +127,7 @@ impl Default for AppSettings {
             monitor_strategy: "FollowCursor".to_string(),
             auto_mask_sensitive_data: true,
             enable_hover_preview: true,
+            show_source_app_on_card: false,
             multi_copy_separator: "\n".to_string(),
             backdrop_material: "Default".to_string(),
             enable_sound_effects: false,
