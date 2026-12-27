@@ -392,6 +392,71 @@ mod tests {
     }
 
     #[test]
+    fn test_link_category_filters_single_line_urls_only() {
+        let dir = temp_dir("db_link_category");
+        let db = DatabaseService::open(&dir).expect("open db");
+
+        let mut url = ClipboardItem {
+            item_type: "Text".to_string(),
+            content: "https://github.com/1Than499/CopyBox".to_string(),
+            summary: "https://github.com/1Than499/CopyBox".to_string(),
+            sha256: lan_crypto::sha256_hex(b"link-github"),
+            ..Default::default()
+        };
+        db.insert_item(&mut url).unwrap();
+
+        let mut url_with_spaces = ClipboardItem {
+            item_type: "Text".to_string(),
+            content: "  http://example.com  \r\n".to_string(),
+            summary: "http://example.com".to_string(),
+            sha256: lan_crypto::sha256_hex(b"link-spaces"),
+            ..Default::default()
+        };
+        db.insert_item(&mut url_with_spaces).unwrap();
+
+        let mut text_with_url = ClipboardItem {
+            item_type: "Text".to_string(),
+            content: "see https://example.com/docs for details".to_string(),
+            summary: "see https://example.com/docs for details".to_string(),
+            sha256: lan_crypto::sha256_hex(b"text-with-url"),
+            ..Default::default()
+        };
+        db.insert_item(&mut text_with_url).unwrap();
+
+        let mut plain = ClipboardItem {
+            item_type: "Text".to_string(),
+            content: "hello world".to_string(),
+            summary: "hello world".to_string(),
+            sha256: lan_crypto::sha256_hex(b"plain-text"),
+            ..Default::default()
+        };
+        db.insert_item(&mut plain).unwrap();
+
+        let mut image = ClipboardItem {
+            item_type: "Image".to_string(),
+            content: "images\\https-example.png".to_string(),
+            summary: "[截图/图片]".to_string(),
+            sha256: lan_crypto::sha256_hex(b"image-with-http"),
+            ..Default::default()
+        };
+        db.insert_item(&mut image).unwrap();
+
+        let links = db.get_recent_items("", "link", 100).unwrap();
+        assert_eq!(links.len(), 2);
+        assert!(links.iter().any(|x| x.sha256 == url.sha256));
+        assert!(links.iter().any(|x| x.sha256 == url_with_spaces.sha256));
+        assert!(!links.iter().any(|x| x.sha256 == text_with_url.sha256));
+        assert!(!links.iter().any(|x| x.sha256 == plain.sha256));
+        assert!(!links.iter().any(|x| x.sha256 == image.sha256));
+
+        let combined = db.get_recent_items("example", "link", 100).unwrap();
+        assert_eq!(combined.len(), 1);
+        assert_eq!(combined[0].sha256, url_with_spaces.sha256);
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn test_edge_wake_delay_setting_defaults() {
         assert_eq!(AppSettings::default().edge_wake_delay_ms, 300);
         let old: AppSettings = serde_json::from_str("{}").unwrap();

@@ -152,6 +152,12 @@ mod tests {
             )),
             "clipboard search box must stay hidden until Ctrl+F"
         );
+        assert!(
+            st.hit_zones
+                .iter()
+                .any(|z| z.action == UiAction::SelectCategory("link".to_string())),
+            "sidebar category row must expose the link filter"
+        );
         let card_pin_zones: Vec<_> = st
             .hit_zones
             .iter()

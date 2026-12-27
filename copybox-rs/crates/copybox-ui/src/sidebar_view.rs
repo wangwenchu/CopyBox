@@ -243,6 +243,7 @@ fn draw_sidebar_filter_pills(
         ("text", tr(&lang, "SidebarFilterText").to_string()),
         ("image", tr(&lang, "SidebarFilterImage").to_string()),
         ("code", tr(&lang, "SidebarFilterCode").to_string()),
+        ("link", tr(&lang, "SidebarFilterLink").to_string()),
         ("pinned", tr(&lang, "SidebarFilterPinned").to_string()),
     ];
     let active_cat = st.active_category.clone();
@@ -390,7 +391,7 @@ fn draw_sidebar_clip_card(
         ("图片".to_string(), th.accent_end)
     } else if copybox_core::card_meta::parse_color_swatch(&item.content).is_some() {
         ("颜色".to_string(), th.amber)
-    } else if item.content.trim_start().starts_with("http") {
+    } else if copybox_core::card_meta::extract_single_line_url(&item.content).is_some() {
         ("链接".to_string(), th.accent_end)
     } else if !item.custom_tag.is_empty() {
         (item.custom_tag.clone(), th.accent)
@@ -699,6 +700,7 @@ pub fn draw_category_pills(
         ("text", tr(&lang, "SidebarFilterText").to_string()),
         ("image", tr(&lang, "SidebarFilterImage").to_string()),
         ("code", tr(&lang, "SidebarFilterCode").to_string()),
+        ("link", tr(&lang, "SidebarFilterLink").to_string()),
         ("pinned", tr(&lang, "SidebarFilterPinned").to_string()),
     ];
     let tags: Vec<String> = st.custom_tags.iter().map(|t| t.tag_name.clone()).collect();

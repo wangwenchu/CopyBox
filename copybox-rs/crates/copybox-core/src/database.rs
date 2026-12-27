@@ -101,6 +101,21 @@ impl DatabaseService {
         if !cat.is_empty() && !cat.eq_ignore_ascii_case("all") {
             if cat.eq_ignore_ascii_case("pinned") {
                 conditions.push("IsPinned = 1".to_string());
+            } else if cat.eq_ignore_ascii_case("link") {
+                // Links are stored as Text/Code items; match the same rule as
+                // extract_single_line_url (single-line http(s) URL with a dot).
+                conditions.push(
+                    "LOWER(ItemType) NOT IN ('image', 'file') \
+                     AND (LOWER(TRIM(Content, ' ' || CHAR(9) || CHAR(10) || CHAR(13))) LIKE 'http://%' \
+                          OR LOWER(TRIM(Content, ' ' || CHAR(9) || CHAR(10) || CHAR(13))) LIKE 'https://%') \
+                     AND LENGTH(TRIM(Content, ' ' || CHAR(9) || CHAR(10) || CHAR(13))) > 10 \
+                     AND LENGTH(TRIM(Content, ' ' || CHAR(9) || CHAR(10) || CHAR(13))) <= 1024 \
+                     AND INSTR(TRIM(Content, ' ' || CHAR(9) || CHAR(10) || CHAR(13)), '.') > 0 \
+                     AND INSTR(TRIM(Content, ' ' || CHAR(9) || CHAR(10) || CHAR(13)), ' ') = 0 \
+                     AND INSTR(TRIM(Content, ' ' || CHAR(9) || CHAR(10) || CHAR(13)), CHAR(10)) = 0 \
+                     AND INSTR(TRIM(Content, ' ' || CHAR(9) || CHAR(10) || CHAR(13)), CHAR(13)) = 0"
+                        .to_string(),
+                );
             } else if cat.len() >= 4 && cat[..4].eq_ignore_ascii_case("tag:") {
                 let tag_name = cat[4..].trim().to_string();
                 let idx = bind_vals.len() + 1;
