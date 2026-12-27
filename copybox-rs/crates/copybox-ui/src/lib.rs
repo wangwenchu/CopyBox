@@ -124,7 +124,7 @@ mod tests {
         st.settings_mgr.settings.theme_mode = "Dark".to_string();
         st.sidebar_view = SidebarView::Clipboard;
         gfx.render_offscreen_png(360, 720, 1.5, &out_dir.join("sidebar_dark.png"), |c| {
-            render_sidebar(c, &mut st, 360.0, 720.0, Some((180.0, 175.0)));
+            render_sidebar(c, &mut st, 360.0, 720.0, Some((180.0, 123.0)));
         })
         .unwrap();
         let hit_pin = st.hit_test(330.0, 26.0).map(|(_, z)| z.action.clone());
@@ -145,18 +145,31 @@ mod tests {
             Some(crate::state::UiAction::DragWindowHeader),
             "blank header area must be draggable"
         );
-        let hit_search = st.hit_test(180.0, 71.0).map(|(_, z)| z.action.clone());
-        assert_eq!(
-            hit_search,
-            Some(crate::state::UiAction::FocusFieldAt(FocusedField::Search)),
-            "clipboard search box must sit at the top of the sidebar"
+        assert!(
+            !st.hit_zones.iter().any(|z| matches!(
+                z.action,
+                crate::state::UiAction::FocusFieldAt(FocusedField::Search)
+            )),
+            "clipboard search box must stay hidden until Ctrl+F"
         );
-        let hit_multi = st.hit_test(334.0, 107.0).map(|(_, z)| z.action.clone());
+        let hit_multi = st.hit_test(334.0, 65.0).map(|(_, z)| z.action.clone());
         assert_eq!(
             hit_multi,
             Some(crate::state::UiAction::ToggleMultiSelectMode),
             "batch-select button must sit at the far right of the favorites row"
         );
+        st.search_visible = true;
+        gfx.render_offscreen_png(360, 720, 1.5, &out_dir.join("sidebar_search.png"), |c| {
+            render_sidebar(c, &mut st, 360.0, 720.0, None);
+        })
+        .unwrap();
+        let hit_search = st.hit_test(180.0, 71.0).map(|(_, z)| z.action.clone());
+        assert_eq!(
+            hit_search,
+            Some(crate::state::UiAction::FocusFieldAt(FocusedField::Search)),
+            "Ctrl+F must reveal the search box at the top of the sidebar"
+        );
+        st.search_visible = false;
         st.sidebar_view = SidebarView::Settings;
         st.overlay = ActiveOverlay::CenteredSettings;
         st.list_scroll_y = 88.0;
@@ -178,7 +191,7 @@ mod tests {
             render_sidebar(c, &mut st, 360.0, 720.0, None);
         })
         .unwrap();
-        let hit_top = st.hit_test(320.0, 132.0).map(|(_, z)| z.action.clone());
+        let hit_top = st.hit_test(320.0, 90.0).map(|(_, z)| z.action.clone());
         assert_eq!(
             hit_top,
             Some(crate::state::UiAction::ScrollListToTop),

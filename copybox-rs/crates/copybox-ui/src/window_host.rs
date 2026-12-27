@@ -1759,7 +1759,11 @@ impl WindowHost {
                     self.state.refresh_bat_scripts();
                 }
                 self.state.focused = FocusedField::None;
-                if view == SidebarView::Clipboard {
+                if view != SidebarView::Clipboard {
+                    self.state.search_visible = false;
+                    self.state.search_input.clear();
+                    self.state.refresh_cards();
+                } else {
                     self.state.list_scroll_y = 0.0;
                     self.state.selected_index = 0;
                 }
@@ -1873,6 +1877,8 @@ impl WindowHost {
             }
             UiAction::ClearSearch => {
                 self.state.search_input.clear();
+                self.state.search_visible = false;
+                self.state.focused = FocusedField::None;
                 self.state.list_scroll_y = 0.0;
                 self.state.refresh_cards();
             }
@@ -3582,9 +3588,9 @@ unsafe extern "system" fn main_wnd_proc(
                     h.state.actions_scroll_y = (h.state.actions_scroll_y + step)
                         .clamp(0.0, h.state.actions_max_scroll);
                 } else if let Some((_, py)) = h.hover_pt {
-                    // Horizontal scroll pills row when wheeling over the filter pills row
+                    // Horizontal scroll pills row (with search hidden or revealed)
                     if h.is_sidebar()
-                        && (96.0..=122.0).contains(&py)
+                        && ((54.0..=76.0).contains(&py) || (96.0..=122.0).contains(&py))
                         && h.state.pills_max_scroll > 0.0
                     {
                         h.state.pills_scroll_x = (h.state.pills_scroll_x + step)
@@ -3629,8 +3635,11 @@ unsafe extern "system" fn main_wnd_proc(
                     } else if h.state.multi_select_mode || !h.state.selected_card_ids.is_empty() {
                         h.state.clear_multi_select();
                         h.invalidate();
-                    } else if !h.state.search_input.text.is_empty() {
+                    } else if h.state.search_visible || !h.state.search_input.text.is_empty() {
+                        h.state.search_visible = false;
                         h.dispatch_action(UiAction::ClearSearch, 0.0);
+                        h.state.focused = FocusedField::None;
+                        h.invalidate();
                     } else {
                         h.hide_window(true);
                     }
@@ -3641,6 +3650,9 @@ unsafe extern "system" fn main_wnd_proc(
                     || (h.state.sidebar_view == SidebarView::Clipboard
                         && h.state.overlay == ActiveOverlay::None);
                 if can_focus_search && ((ctrl && vk == VK_F.0) || (ctrl && vk == VK_K.0)) {
+                    if h.is_sidebar() {
+                        h.state.search_visible = true;
+                    }
                     h.state.focused = FocusedField::Search;
                     h.invalidate();
                     return LRESULT(0);

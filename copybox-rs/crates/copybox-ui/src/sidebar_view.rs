@@ -56,7 +56,7 @@ pub fn render_sidebar(
     draw_window_chrome(c, st, &th, bounds, 0.0);
 
     // Unified top navigation: clipboard / actions / settings.
-    let header_h = 44.0;
+    let header_h = 34.0;
     let header_r = RectF::new(0.0, 0.0, dip_w, header_h);
     c.fill_rect(header_r, th.header_bg);
     c.draw_line(0.0, header_h - 0.5, dip_w, header_h - 0.5, 1.0, th.border);
@@ -65,9 +65,9 @@ pub fn render_sidebar(
     let lang = st.lang().to_string();
 
     let nav_x = 10.0;
-    let nav_y = 6.0;
-    let nav_h = header_h - 12.0;
-    let nav_w = 68.0;
+    let nav_y = 5.0;
+    let nav_h = header_h - 10.0;
+    let nav_w = 60.0;
     let nav_gap = 2.0;
     let tabs = [
         (SidebarView::Clipboard, tr(&lang, "SidebarClipboard")),
@@ -101,8 +101,8 @@ pub fn render_sidebar(
 
     if st.sidebar_view == SidebarView::Settings {
         // Window utilities stay on the right of the settings nav.
-        let util_s = 22.0;
-        let util_y = 10.0;
+        let util_s = 20.0;
+        let util_y = 7.0;
         let util_gap = 6.0;
         let pin_r = RectF::new(dip_w - 14.0 - util_s, util_y, util_s, util_s);
         let thm_r = RectF::new(pin_r.x - util_gap - util_s, util_y, util_s, util_s);
@@ -141,9 +141,9 @@ pub fn render_sidebar(
             UiAction::TogglePinWindow,
         );
     } else {
-        let bs = 26.0;
-        let btn_y = 9.0;
-        let pin_r = RectF::new(dip_w - 16.0 - bs, btn_y, bs, bs);
+        let bs = 22.0;
+        let btn_y = 6.0;
+        let pin_r = RectF::new(dip_w - 14.0 - bs, btn_y, bs, bs);
         draw_icon_btn(
             c,
             st,
@@ -572,36 +572,38 @@ fn draw_sidebar_clipboard(
     let pad = 14.0;
     let mut y = area.y + 10.0;
 
-    // Slim full-width search capsule at the top of the clipboard page.
-    let search_h = 34.0;
-    let search_r = RectF::new(area.x + pad, y, (area.w - pad * 2.0).max(110.0), search_h);
-    let search_state = st.search_input.clone();
-    draw_text_input(
-        c,
-        st,
-        th,
-        search_r,
-        FocusedField::Search,
-        &search_state,
-        tr(&lang, "SidebarSearchPlaceholderFull"),
-        Some(IconKind::Search),
-        false,
-    );
-    if search_state.text.is_empty() {
-        c.draw_text(
-            "Ctrl+K",
-            RectF::new(search_r.x + search_r.w - 52.0, search_r.y, 42.0, search_h),
-            FontRole::Ui10,
-            th.text_tertiary,
-            TextAlign::Right,
-            true,
+    // Search capsule is hidden until Ctrl+F (or Ctrl+K); keeps the default view compact.
+    if st.search_visible || !st.search_input.text.is_empty() {
+        let search_h = 34.0;
+        let search_r = RectF::new(area.x + pad, y, (area.w - pad * 2.0).max(110.0), search_h);
+        let search_state = st.search_input.clone();
+        draw_text_input(
+            c,
+            st,
+            th,
+            search_r,
+            FocusedField::Search,
+            &search_state,
+            tr(&lang, "SidebarSearchPlaceholderFull"),
+            Some(IconKind::Search),
+            false,
         );
-    } else {
-        let clr_r = RectF::new(search_r.x + search_r.w - 26.0, search_r.y + 6.0, 16.0, 20.0);
-        let h = hover_pt.map(|(x, y)| clr_r.contains(x, y)).unwrap_or(false);
-        draw_icon_btn(c, st, th, clr_r, IconKind::Close, false, false, h, UiAction::ClearSearch);
+        if search_state.text.is_empty() {
+            c.draw_text(
+                "Ctrl+F",
+                RectF::new(search_r.x + search_r.w - 52.0, search_r.y, 42.0, search_h),
+                FontRole::Ui10,
+                th.text_tertiary,
+                TextAlign::Right,
+                true,
+            );
+        } else {
+            let clr_r = RectF::new(search_r.x + search_r.w - 26.0, search_r.y + 6.0, 16.0, 20.0);
+            let h = hover_pt.map(|(x, y)| clr_r.contains(x, y)).unwrap_or(false);
+            draw_icon_btn(c, st, th, clr_r, IconKind::Close, false, false, h, UiAction::ClearSearch);
+        }
+        y += search_h + 8.0;
     }
-    y += search_h + 8.0;
 
     // Fixed prototype filters: 全部 / 文本 / 图片 / 代码 / 收藏.
     y += draw_sidebar_filter_pills(c, st, th, area, y, hover_pt) + 8.0;

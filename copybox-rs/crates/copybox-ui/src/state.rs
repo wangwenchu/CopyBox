@@ -233,6 +233,7 @@ pub struct AppState {
     pub is_pinned: bool,
 
     pub search_input: TextFieldState,
+    pub search_visible: bool,
     pub scratchpad_input: TextFieldState,
     pub quick_dir_inputs: Vec<TextFieldState>,
     pub quick_dir_alias_inputs: Vec<TextFieldState>,
@@ -340,6 +341,7 @@ impl AppState {
             focused: FocusedField::None,
             is_pinned: false,
             search_input: TextFieldState::new(""),
+            search_visible: false,
             scratchpad_input: TextFieldState::new(scratch),
             quick_dir_inputs: quick_dirs.into_iter().map(TextFieldState::new).collect(),
             quick_dir_alias_inputs: quick_aliases.into_iter().map(TextFieldState::new).collect(),
@@ -486,6 +488,7 @@ impl AppState {
         self.list_scroll_y = 0.0;
         self.selected_index = 0;
         self.search_input.clear();
+        self.search_visible = false;
         self.refresh_cards();
     }
 
