@@ -263,6 +263,22 @@ mod tests {
             render_sidebar(c, &mut st, 360.0, 720.0, None);
         })
         .unwrap();
+        let action_tabs: Vec<_> = st
+            .hit_zones
+            .iter()
+            .filter(|z| matches!(z.action, UiAction::SelectActionModule(_)))
+            .collect();
+        assert_eq!(
+            action_tabs.len(),
+            9,
+            "all 9 module tabs must be rendered without horizontal truncation"
+        );
+        assert!(
+            action_tabs
+                .iter()
+                .any(|z| z.action == UiAction::SelectActionModule("bat_scripts".to_string())),
+            "last module tab must be visible"
+        );
         assert!(
             st.hit_zones
                 .iter()

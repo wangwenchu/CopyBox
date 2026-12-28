@@ -811,6 +811,7 @@ fn action_module_labels(
     settings: &AppSettings,
     lang: &str,
     include_hidden: bool,
+    short: bool,
 ) -> Vec<(String, &'static str)> {
     settings
         .normalized_action_module_order()
@@ -818,29 +819,77 @@ fn action_module_labels(
         .filter(|id| include_hidden || settings.action_module_visible(id))
         .map(|id| {
             let (label, module_id) = match id.as_str() {
-                ACTION_MODULE_MEDIA => (tr(lang, "ActionModuleMedia"), ACTION_MODULE_MEDIA),
-                ACTION_MODULE_SCRATCHPAD => (tr(lang, "ScratchpadTitle"), ACTION_MODULE_SCRATCHPAD),
-                ACTION_MODULE_QUICK_APPS => {
-                    (tr(lang, "ActionModuleQuickApps"), ACTION_MODULE_QUICK_APPS)
-                }
-                ACTION_MODULE_QUICK_DIR => {
-                    (tr(lang, "ActionModuleQuickDir"), ACTION_MODULE_QUICK_DIR)
-                }
-                ACTION_MODULE_SYSTEM => (tr(lang, "ActionModuleSystem"), ACTION_MODULE_SYSTEM),
-                ACTION_MODULE_HARDWARE => {
-                    (tr(lang, "ActionModuleHardware"), ACTION_MODULE_HARDWARE)
-                }
-                ACTION_MODULE_CUSTOM_ACTIONS => {
-                    (tr(lang, "ActionModuleCustomActions"), ACTION_MODULE_CUSTOM_ACTIONS)
-                }
-                ACTION_MODULE_BAT_SCRIPTS => {
-                    (tr(lang, "ActionModuleBatScripts"), ACTION_MODULE_BAT_SCRIPTS)
-                }
-                _ => (tr(lang, "ActionModuleCommonTexts"), ACTION_MODULE_COMMON_TEXTS),
+                ACTION_MODULE_MEDIA => (
+                    if short { "ActionTabMedia" } else { "ActionModuleMedia" },
+                    ACTION_MODULE_MEDIA,
+                ),
+                ACTION_MODULE_SCRATCHPAD => (
+                    if short { "ActionTabScratchpad" } else { "ScratchpadTitle" },
+                    ACTION_MODULE_SCRATCHPAD,
+                ),
+                ACTION_MODULE_QUICK_APPS => (
+                    if short { "ActionTabQuickApps" } else { "ActionModuleQuickApps" },
+                    ACTION_MODULE_QUICK_APPS,
+                ),
+                ACTION_MODULE_QUICK_DIR => (
+                    if short { "ActionTabQuickDir" } else { "ActionModuleQuickDir" },
+                    ACTION_MODULE_QUICK_DIR,
+                ),
+                ACTION_MODULE_SYSTEM => (
+                    if short { "ActionTabSystem" } else { "ActionModuleSystem" },
+                    ACTION_MODULE_SYSTEM,
+                ),
+                ACTION_MODULE_HARDWARE => (
+                    if short { "ActionTabHardware" } else { "ActionModuleHardware" },
+                    ACTION_MODULE_HARDWARE,
+                ),
+                ACTION_MODULE_CUSTOM_ACTIONS => (
+                    if short { "ActionTabCustomActions" } else { "ActionModuleCustomActions" },
+                    ACTION_MODULE_CUSTOM_ACTIONS,
+                ),
+                ACTION_MODULE_BAT_SCRIPTS => (
+                    if short { "ActionTabBatScripts" } else { "ActionModuleBatScripts" },
+                    ACTION_MODULE_BAT_SCRIPTS,
+                ),
+                _ => (
+                    if short { "ActionTabCommonTexts" } else { "ActionModuleCommonTexts" },
+                    ACTION_MODULE_COMMON_TEXTS,
+                ),
             };
-            (label.to_string(), module_id)
+            (tr(lang, label).to_string(), module_id)
         })
         .collect()
+}
+
+fn draw_module_tab(
+    c: &Canvas<'_>,
+    st: &mut AppState,
+    th: &ThemeRuntime,
+    rect: RectF,
+    label: &str,
+    active: bool,
+    hovered: bool,
+    action: UiAction,
+) {
+    let (bg, border, fg) = if active {
+        (th.accent_soft, th.accent.with_alpha_override(115), th.accent)
+    } else if hovered {
+        (th.card_hover, th.border, th.text_primary)
+    } else {
+        (th.card_bg, th.border, th.text_secondary)
+    };
+    c.fill_rounded(rect, 6.0, bg);
+    c.stroke_rounded(rect.inset(0.5), 6.0, 1.0, border);
+    let text_rect = RectF::new(rect.x + 4.0, rect.y, (rect.w - 8.0).max(4.0), rect.h);
+    c.draw_text(
+        label,
+        text_rect,
+        FontRole::Ui105,
+        fg,
+        TextAlign::Center,
+        true,
+    );
+    st.push_hit(rect, action, true);
 }
 
 fn draw_sidebar_actions(
@@ -854,62 +903,60 @@ fn draw_sidebar_actions(
     let pad = 14.0;
     let w = area.w - pad * 2.0;
 
-    // Sticky module filter pills (All + visible modules), horizontally scrollable.
-    let pills_y = area.y + 6.0;
-    let pills_h = 24.0;
-    let manage_w = 74.0;
-    let manage_r = RectF::new(area.x + area.w - pad - manage_w, pills_y, manage_w, 22.0);
-    let pills_area = RectF::new(area.x, pills_y, manage_r.x - 6.0 - area.x, pills_h);
-    c.push_clip(pills_area);
-    st.push_hit_clip(pills_area);
-    let pills = action_module_labels(&st.settings_mgr.settings, &lang, false);
-    let selected_module = if pills
+    // Sticky module tabs: short labels in 1-2 evenly sized rows so every module is visible.
+    let tabs_y = area.y + 6.0;
+    let tab_h = 22.0;
+    let gap = 4.0;
+    let manage_w = 44.0;
+    let manage_r = RectF::new(area.x + area.w - pad - manage_w, tabs_y, manage_w, tab_h);
+    let tabs_x = area.x + pad;
+    let tabs_w = (manage_r.x - 6.0 - tabs_x).max(60.0);
+
+    let tabs = action_module_labels(&st.settings_mgr.settings, &lang, false, true);
+    let selected_module = if tabs
         .iter()
         .any(|(_, module_id)| *module_id == st.active_action_module)
     {
         st.active_action_module.clone()
     } else {
-        pills.first().map(|(_, id)| id.to_string()).unwrap_or_default()
+        tabs.first().map(|(_, id)| id.to_string()).unwrap_or_default()
     };
     st.active_action_module = selected_module.clone();
-    let mut px = pills_area.x + pad - st.actions_pills_scroll_x;
-    for (label, module_id) in pills {
-        let pw = (c.gfx.measure_text_width(&label, FontRole::Ui115) + 18.0).max(42.0);
-        let r = RectF::new(px, pills_y, pw, pills_h);
-        if r.x + r.w >= pills_area.x && r.x <= pills_area.x + pills_area.w {
-            let hov = hover_pt
-                .filter(|&(hx, hy)| pills_area.contains(hx, hy))
-                .map(|(hx, hy)| r.contains(hx, hy))
-                .unwrap_or(false);
-            draw_pill_btn(
-                c,
-                st,
-                th,
-                r,
-                &label,
-                selected_module == module_id,
-                false,
-                false,
-                hov,
-                UiAction::SelectActionModule(module_id.to_string()),
-            );
-        }
-        px += pw + 5.0;
+
+    let rows = if tabs.len() <= 5 { 1 } else { 2 };
+    let cols = ((tabs.len() + rows - 1) / rows).max(1);
+    let cell_w = ((tabs_w - gap * (cols - 1) as f32) / cols as f32)
+        .max(32.0)
+        .min(96.0);
+    for (i, (label, module_id)) in tabs.iter().enumerate() {
+        let row = i / cols;
+        let col = i % cols;
+        let r = RectF::new(
+            tabs_x + col as f32 * (cell_w + gap),
+            tabs_y + row as f32 * (tab_h + gap),
+            cell_w,
+            tab_h,
+        );
+        let hov = hover_pt.map(|(x, y)| r.contains(x, y)).unwrap_or(false);
+        draw_module_tab(
+            c,
+            st,
+            th,
+            r,
+            label,
+            selected_module == *module_id,
+            hov,
+            UiAction::SelectActionModule(module_id.to_string()),
+        );
     }
-    let content_w = px - pills_area.x + st.actions_pills_scroll_x;
-    st.actions_pills_max_scroll = (content_w - pills_area.w).max(0.0);
-    if st.actions_pills_scroll_x > st.actions_pills_max_scroll {
-        st.actions_pills_scroll_x = st.actions_pills_max_scroll;
-    }
-    st.pop_hit_clip();
-    c.pop_clip();
+    let tabs_total_h = rows as f32 * tab_h + (rows - 1) as f32 * gap;
 
     draw_pill_btn(
         c,
         st,
         th,
         manage_r,
-        tr(&lang, "ActionsManageModules"),
+        tr(&lang, "ActionsManageModulesShort"),
         false,
         false,
         false,
@@ -917,8 +964,8 @@ fn draw_sidebar_actions(
         UiAction::OpenActionsModulesOverlay,
     );
 
-    let content_top = area.y + 38.0;
-    let content_h = (area.h - 38.0).max(40.0);
+    let content_top = tabs_y + tabs_total_h + 8.0;
+    let content_h = (area.y + area.h - content_top).max(40.0);
     let content_clip = RectF::new(area.x, content_top, area.w, content_h);
     c.push_clip(content_clip);
     st.push_hit_clip(content_clip);
@@ -3101,7 +3148,7 @@ pub fn draw_active_overlay(
             );
         }
         ActiveOverlay::ActionsModules => {
-            let modules = action_module_labels(&st.settings_mgr.settings, &lang, true);
+            let modules = action_module_labels(&st.settings_mgr.settings, &lang, true, false);
 
             let mw = (bounds.w - 36.0).clamp(280.0, 360.0);
             let rows_top = 64.0;

@@ -3678,18 +3678,8 @@ unsafe extern "system" fn main_wnd_proc(
                     h.state.settings_scroll_y = (h.state.settings_scroll_y + step)
                         .clamp(0.0, h.state.settings_max_scroll);
                 } else if in_actions {
-                    let in_action_pills = h
-                        .hover_pt
-                        .map(|(_, py)| (40.0..=64.0).contains(&py))
-                        .unwrap_or(false)
-                        && h.state.actions_pills_max_scroll > 0.0;
-                    if in_action_pills {
-                        h.state.actions_pills_scroll_x = (h.state.actions_pills_scroll_x + step)
-                            .clamp(0.0, h.state.actions_pills_max_scroll);
-                    } else {
-                        h.state.actions_scroll_y = (h.state.actions_scroll_y + step)
-                            .clamp(0.0, h.state.actions_max_scroll);
-                    }
+                    h.state.actions_scroll_y = (h.state.actions_scroll_y + step)
+                        .clamp(0.0, h.state.actions_max_scroll);
                 } else if let Some((_, py)) = h.hover_pt {
                     // Horizontal scroll pills row (with search hidden or revealed)
                     if h.is_sidebar()
