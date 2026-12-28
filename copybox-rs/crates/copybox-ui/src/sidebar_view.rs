@@ -1,7 +1,7 @@
 use copybox_core::i18n::{tr, tr_fmt1, tr_fmt2, tr_fmt3};
 use copybox_core::sensitive::inspect_and_mask;
 use copybox_core::models::{
-    ClipboardItem, ACTION_MODULE_BAT_SCRIPTS, ACTION_MODULE_COMMON_TEXTS,
+    AppSettings, ClipboardItem, ACTION_MODULE_BAT_SCRIPTS, ACTION_MODULE_COMMON_TEXTS,
     ACTION_MODULE_CUSTOM_ACTIONS, ACTION_MODULE_HARDWARE, ACTION_MODULE_MEDIA,
     ACTION_MODULE_QUICK_APPS, ACTION_MODULE_QUICK_DIR, ACTION_MODULE_SCRATCHPAD,
     ACTION_MODULE_SYSTEM,
@@ -807,6 +807,42 @@ pub fn draw_category_pills(
     );
 }
 
+fn action_module_labels(
+    settings: &AppSettings,
+    lang: &str,
+    include_hidden: bool,
+) -> Vec<(String, &'static str)> {
+    settings
+        .normalized_action_module_order()
+        .iter()
+        .filter(|id| include_hidden || settings.action_module_visible(id))
+        .map(|id| {
+            let (label, module_id) = match id.as_str() {
+                ACTION_MODULE_MEDIA => (tr(lang, "ActionModuleMedia"), ACTION_MODULE_MEDIA),
+                ACTION_MODULE_SCRATCHPAD => (tr(lang, "ScratchpadTitle"), ACTION_MODULE_SCRATCHPAD),
+                ACTION_MODULE_QUICK_APPS => {
+                    (tr(lang, "ActionModuleQuickApps"), ACTION_MODULE_QUICK_APPS)
+                }
+                ACTION_MODULE_QUICK_DIR => {
+                    (tr(lang, "ActionModuleQuickDir"), ACTION_MODULE_QUICK_DIR)
+                }
+                ACTION_MODULE_SYSTEM => (tr(lang, "ActionModuleSystem"), ACTION_MODULE_SYSTEM),
+                ACTION_MODULE_HARDWARE => {
+                    (tr(lang, "ActionModuleHardware"), ACTION_MODULE_HARDWARE)
+                }
+                ACTION_MODULE_CUSTOM_ACTIONS => {
+                    (tr(lang, "ActionModuleCustomActions"), ACTION_MODULE_CUSTOM_ACTIONS)
+                }
+                ACTION_MODULE_BAT_SCRIPTS => {
+                    (tr(lang, "ActionModuleBatScripts"), ACTION_MODULE_BAT_SCRIPTS)
+                }
+                _ => (tr(lang, "ActionModuleCommonTexts"), ACTION_MODULE_COMMON_TEXTS),
+            };
+            (label.to_string(), module_id)
+        })
+        .collect()
+}
+
 fn draw_sidebar_actions(
     c: &Canvas<'_>,
     st: &mut AppState,
@@ -817,21 +853,49 @@ fn draw_sidebar_actions(
     let lang = st.lang().to_string();
     let pad = 14.0;
     let w = area.w - pad * 2.0;
-    let start_y = area.y + 8.0 - st.actions_scroll_y;
-    let mut y = start_y;
 
-    c.push_clip(area);
-    st.push_hit_clip(area);
+    // Sticky module filter pills (All + visible modules), horizontally scrollable.
+    let pills_y = area.y + 6.0;
+    let pills_h = 24.0;
+    let manage_w = 74.0;
+    let manage_r = RectF::new(area.x + area.w - pad - manage_w, pills_y, manage_w, 22.0);
+    let pills_area = RectF::new(area.x, pills_y, manage_r.x - 6.0 - area.x, pills_h);
+    c.push_clip(pills_area);
+    st.push_hit_clip(pills_area);
+    let mut px = pills_area.x + pad - st.actions_pills_scroll_x;
+    let mut pills = vec![(tr(&lang, "ActionsAllModules").to_string(), "all")];
+    pills.extend(action_module_labels(&st.settings_mgr.settings, &lang, false));
+    for (label, module_id) in pills {
+        let pw = (c.gfx.measure_text_width(&label, FontRole::Ui115) + 18.0).max(42.0);
+        let r = RectF::new(px, pills_y, pw, pills_h);
+        if r.x + r.w >= pills_area.x && r.x <= pills_area.x + pills_area.w {
+            let hov = hover_pt
+                .filter(|&(hx, hy)| pills_area.contains(hx, hy))
+                .map(|(hx, hy)| r.contains(hx, hy))
+                .unwrap_or(false);
+            draw_pill_btn(
+                c,
+                st,
+                th,
+                r,
+                &label,
+                st.active_action_module == module_id,
+                false,
+                false,
+                hov,
+                UiAction::SelectActionModule(module_id.to_string()),
+            );
+        }
+        px += pw + 5.0;
+    }
+    let content_w = px - pills_area.x + st.actions_pills_scroll_x;
+    st.actions_pills_max_scroll = (content_w - pills_area.w).max(0.0);
+    if st.actions_pills_scroll_x > st.actions_pills_max_scroll {
+        st.actions_pills_scroll_x = st.actions_pills_max_scroll;
+    }
+    st.pop_hit_clip();
+    c.pop_clip();
 
-    c.draw_text(
-        tr(&lang, "ActionsLayoutTitle"),
-        RectF::new(area.x + pad + 2.0, y, w - 76.0, 20.0),
-        FontRole::Ui105,
-        th.text_secondary,
-        TextAlign::Left,
-        true,
-    );
-    let manage_r = RectF::new(area.x + pad + w - 74.0, y, 74.0, 22.0);
     draw_pill_btn(
         c,
         st,
@@ -844,10 +908,20 @@ fn draw_sidebar_actions(
         hover_pt.map(|(x, y)| manage_r.contains(x, y)).unwrap_or(false),
         UiAction::OpenActionsModulesOverlay,
     );
-    y += 30.0;
+
+    let content_top = area.y + 38.0;
+    let content_h = (area.h - 38.0).max(40.0);
+    let content_clip = RectF::new(area.x, content_top, area.w, content_h);
+    c.push_clip(content_clip);
+    st.push_hit_clip(content_clip);
+    let start_y = content_top - st.actions_scroll_y;
+    let mut y = start_y;
 
     let module_order = st.settings_mgr.settings.normalized_action_module_order();
     for module_id in module_order {
+        if st.active_action_module != "all" && st.active_action_module != module_id {
+            continue;
+        }
         // Module: Quick launch apps
         if module_id == ACTION_MODULE_QUICK_APPS
             && st.settings_mgr.settings.action_module_visible(ACTION_MODULE_QUICK_APPS)
@@ -1662,9 +1736,9 @@ fn draw_sidebar_actions(
     st.pop_hit_clip();
     c.pop_clip();
     let total_content_h = y - start_y;
-    st.actions_max_scroll = (total_content_h - area.h).max(0.0);
+    st.actions_max_scroll = (total_content_h - content_h).max(0.0);
     st.actions_scroll_y = st.actions_scroll_y.clamp(0.0, st.actions_max_scroll);
-    draw_scrollbar(c, th, area, st.actions_scroll_y, st.actions_max_scroll);
+    draw_scrollbar(c, th, content_clip, st.actions_scroll_y, st.actions_max_scroll);
 }
 
 /// Shared Settings scroll view used by both SidebarWindow and CenteredWindow overlay.
@@ -3019,36 +3093,7 @@ pub fn draw_active_overlay(
             );
         }
         ActiveOverlay::ActionsModules => {
-            let ordered = st.settings_mgr.settings.normalized_action_module_order();
-            let modules: Vec<(String, &'static str)> = ordered
-                .iter()
-                .map(|id| {
-                    let (label, module_id) = match id.as_str() {
-                        ACTION_MODULE_MEDIA => (tr(&lang, "ActionModuleMedia"), ACTION_MODULE_MEDIA),
-                        ACTION_MODULE_SCRATCHPAD => {
-                            (tr(&lang, "ScratchpadTitle"), ACTION_MODULE_SCRATCHPAD)
-                        }
-                        ACTION_MODULE_QUICK_APPS => {
-                            (tr(&lang, "ActionModuleQuickApps"), ACTION_MODULE_QUICK_APPS)
-                        }
-                        ACTION_MODULE_QUICK_DIR => {
-                            (tr(&lang, "ActionModuleQuickDir"), ACTION_MODULE_QUICK_DIR)
-                        }
-                        ACTION_MODULE_SYSTEM => (tr(&lang, "ActionModuleSystem"), ACTION_MODULE_SYSTEM),
-                        ACTION_MODULE_HARDWARE => {
-                            (tr(&lang, "ActionModuleHardware"), ACTION_MODULE_HARDWARE)
-                        }
-                        ACTION_MODULE_CUSTOM_ACTIONS => {
-                            (tr(&lang, "ActionModuleCustomActions"), ACTION_MODULE_CUSTOM_ACTIONS)
-                        }
-                        ACTION_MODULE_BAT_SCRIPTS => {
-                            (tr(&lang, "ActionModuleBatScripts"), ACTION_MODULE_BAT_SCRIPTS)
-                        }
-                        _ => (tr(&lang, "ActionModuleCommonTexts"), ACTION_MODULE_COMMON_TEXTS),
-                    };
-                    (label.to_string(), module_id)
-                })
-                .collect();
+            let modules = action_module_labels(&st.settings_mgr.settings, &lang, true);
 
             let mw = (bounds.w - 36.0).clamp(280.0, 360.0);
             let rows_top = 64.0;

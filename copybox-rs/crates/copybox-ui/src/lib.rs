@@ -276,6 +276,46 @@ mod tests {
             "quick app row must be clickable to launch"
         );
         assert!(
+            st.hit_zones
+                .iter()
+                .any(|z| z.action == UiAction::SelectActionModule("all".to_string())),
+            "actions page must expose the All module tab"
+        );
+        assert!(
+            st.hit_zones
+                .iter()
+                .any(|z| z.action == UiAction::SelectActionModule("quick_apps".to_string())),
+            "actions page must expose quick launch module tab"
+        );
+        st.active_action_module = "quick_apps".to_string();
+        st.actions_scroll_y = 0.0;
+        gfx.render_offscreen_png(
+            360,
+            720,
+            1.5,
+            &out_dir.join("sidebar_actions_filtered.png"),
+            |c| {
+                render_sidebar(c, &mut st, 360.0, 720.0, None);
+            },
+        )
+        .unwrap();
+        assert!(
+            st.hit_zones
+                .iter()
+                .any(|z| z.action == UiAction::RunQuickApp(0))
+                && !st
+                    .hit_zones
+                    .iter()
+                    .any(|z| z.action == UiAction::OpenAddActionOverlay),
+            "selecting a module tab must show only that module"
+        );
+        st.active_action_module = "all".to_string();
+        st.actions_scroll_y = 0.0;
+        gfx.render_offscreen_png(360, 720, 1.5, &out_dir.join("sidebar_actions.png"), |c| {
+            render_sidebar(c, &mut st, 360.0, 720.0, None);
+        })
+        .unwrap();
+        assert!(
             st.hit_zones.iter().all(|z| !matches!(
                 z.action,
                 UiAction::FocusFieldAt(FocusedField::QuickDir(_))
@@ -804,6 +844,7 @@ mod tests {
             "sidebar_dark.png",
             "sidebar_light.png",
             "sidebar_actions.png",
+            "sidebar_actions_filtered.png",
             "sidebar_add_quick_app.png",
             "sidebar_actions_edit.png",
             "sidebar_actions_modules.png",

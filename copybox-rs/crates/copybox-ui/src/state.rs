@@ -74,6 +74,7 @@ pub enum UiAction {
     ClearSearch,
     ScrollListToTop,
     SelectCategory(String),
+    SelectActionModule(String),
     DeleteCustomTag(String),
     OpenAddTagOverlay,
 
@@ -280,6 +281,9 @@ pub struct AppState {
     pub settings_max_scroll: f32,
     pub actions_scroll_y: f32,
     pub actions_max_scroll: f32,
+    pub actions_pills_scroll_x: f32,
+    pub actions_pills_max_scroll: f32,
+    pub active_action_module: String,
     pub pills_scroll_x: f32,
     pub pills_max_scroll: f32,
 
@@ -383,6 +387,9 @@ impl AppState {
             settings_max_scroll: 0.0,
             actions_scroll_y: 0.0,
             actions_max_scroll: 0.0,
+            actions_pills_scroll_x: 0.0,
+            actions_pills_max_scroll: 0.0,
+            active_action_module: "all".to_string(),
             pills_scroll_x: 0.0,
             pills_max_scroll: 0.0,
             dragging_slider: None,
