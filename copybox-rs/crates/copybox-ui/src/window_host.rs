@@ -87,7 +87,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
 use crate::centered_view::render_centered;
 use crate::context_menu::{
-    confirm_dialog, pick_folder, pick_open_file, pick_save_file, show_card_quick_menu,
+    confirm_dialog, pick_folder, pick_open_file, pick_open_files, pick_save_file,
+    show_card_quick_menu,
     show_clipboard_context_menu, show_tag_assign_menu, show_tag_delete_menu, CardMenuChoice,
     ClipboardContextChoice,
 };
@@ -2377,15 +2378,56 @@ impl WindowHost {
                     self.register_all_hotkeys();
                 }
             }
-            UiAction::OpenAddQuickAppOverlay => {
-                self.state.add_quick_app_name.clear();
-                self.state.add_quick_app_path.clear();
-                self.state.add_quick_app_hotkey.clear();
-                self.state.overlay = ActiveOverlay::AddQuickApp;
-                self.state.focused = FocusedField::QuickAppName;
-                unsafe {
-                    let _ = SetForegroundWindow(self.hwnd);
-                    let _ = SetFocus(self.hwnd);
+            UiAction::QuickAppPickFiles => {
+                self.in_modal_dialog = true;
+                let picked = pick_open_files(
+                    self.hwnd,
+                    "Programs",
+                    "*.exe;*.lnk;*.bat;*.cmd;*.msc;*.appref-ms",
+                );
+                self.in_modal_dialog = false;
+                let mut added = 0usize;
+                for p in picked {
+                    let path = p.to_string_lossy().into_owned();
+                    let exists = self
+                        .state
+                        .settings_mgr
+                        .settings
+                        .quick_apps
+                        .iter()
+                        .any(|a| a.path.eq_ignore_ascii_case(&path));
+                    if exists {
+                        continue;
+                    }
+                    let name = p
+                        .file_stem()
+                        .map(|s| s.to_string_lossy().into_owned())
+                        .unwrap_or_else(|| path.clone());
+                    let mut item = QuickAppItem::default();
+                    item.name = name;
+                    item.path = path;
+                    self.state.settings_mgr.settings.quick_apps.push(item);
+                    added += 1;
+                }
+                if added > 0 {
+                    let _ = self.state.settings_mgr.save();
+                    self.register_all_hotkeys();
+                    self.state
+                        .set_toast(tr_fmt1(&lang, "QuickAppsToastAddedCount", added));
+                }
+            }
+            UiAction::EditQuickApp(idx) => {
+                if let Some(app) = self.state.settings_mgr.settings.quick_apps.get(idx).cloned() {
+                    self.state.add_quick_app_name.set_text(&app.name);
+                    self.state.add_quick_app_path.set_text(&app.path);
+                    self.state.add_quick_app_hotkey.set_text(&app.hotkey);
+                    self.state.editing_quick_app_index = Some(idx);
+                    self.state.overlay = ActiveOverlay::AddQuickApp;
+                    self.state.focused = FocusedField::QuickAppName;
+                    unsafe {
+                        let _ = SetForegroundWindow(self.hwnd);
+                        let _ = SetFocus(self.hwnd);
+                    }
                 }
             }
             UiAction::BrowseQuickAppPath => {
@@ -2413,15 +2455,26 @@ impl WindowHost {
                 let path = self.state.add_quick_app_path.text.trim().to_string();
                 let hk = self.state.add_quick_app_hotkey.text.trim().to_string();
                 if !name.is_empty() && !path.is_empty() {
-                    let mut item = QuickAppItem::default();
-                    item.name = name;
-                    item.path = path;
-                    item.hotkey = hk;
-                    self.state.settings_mgr.settings.quick_apps.push(item);
+                    if let Some(idx) = self.state.editing_quick_app_index {
+                        if let Some(existing) =
+                            self.state.settings_mgr.settings.quick_apps.get_mut(idx)
+                        {
+                            existing.name = name;
+                            existing.path = path;
+                            existing.hotkey = hk;
+                        }
+                    } else {
+                        let mut item = QuickAppItem::default();
+                        item.name = name;
+                        item.path = path;
+                        item.hotkey = hk;
+                        self.state.settings_mgr.settings.quick_apps.push(item);
+                    }
                     let _ = self.state.settings_mgr.save();
                     self.register_all_hotkeys();
                     self.state.set_toast(tr(&lang, "QuickAppsToastAdded"));
                 }
+                self.state.editing_quick_app_index = None;
                 self.state.overlay = ActiveOverlay::None;
                 self.state.focused = FocusedField::None;
             }
@@ -2858,6 +2911,7 @@ impl WindowHost {
                 self.state.overlay = ActiveOverlay::None;
                 self.state.focused = FocusedField::None;
                 self.state.editing_common_text_index = None;
+                self.state.editing_quick_app_index = None;
             }
             UiAction::LanStopService => {
                 if let Some(mut srv) = self.state.lan_server.take() {
@@ -3718,6 +3772,7 @@ unsafe extern "system" fn main_wnd_proc(
                     if h.state.overlay != ActiveOverlay::None {
                         h.state.overlay = ActiveOverlay::None;
                         h.state.focused = FocusedField::None;
+                        h.state.editing_quick_app_index = None;
                         h.invalidate();
                     } else if h.is_sidebar() && h.state.sidebar_view == SidebarView::Settings {
                         h.state.sidebar_view = SidebarView::Clipboard;

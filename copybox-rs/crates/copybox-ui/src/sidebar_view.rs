@@ -1000,7 +1000,7 @@ fn draw_sidebar_actions(
                 false,
                 false,
                 hover_pt.map(|(x, y)| add_r.contains(x, y)).unwrap_or(false),
-                UiAction::OpenAddQuickAppOverlay,
+                UiAction::QuickAppPickFiles,
             );
             y += 30.0;
 
@@ -1030,7 +1030,7 @@ fn draw_sidebar_actions(
                     c.stroke_rounded(row_r.inset(0.5), 10.0, 1.0, th.border);
                     c.draw_text(
                         &app.name,
-                        RectF::new(row_r.x + 12.0, row_r.y + 3.0, row_r.w - 58.0, 18.0),
+                        RectF::new(row_r.x + 12.0, row_r.y + 3.0, row_r.w - 84.0, 18.0),
                         FontRole::Ui115Med,
                         th.text_primary,
                         TextAlign::Left,
@@ -1038,7 +1038,7 @@ fn draw_sidebar_actions(
                     );
                     c.draw_text(
                         &app.path,
-                        RectF::new(row_r.x + 12.0, row_r.y + 21.0, row_r.w - 58.0, 15.0),
+                        RectF::new(row_r.x + 12.0, row_r.y + 21.0, row_r.w - 84.0, 15.0),
                         FontRole::Ui10,
                         th.text_tertiary,
                         TextAlign::Left,
@@ -1047,7 +1047,7 @@ fn draw_sidebar_actions(
                     if !app.hotkey.is_empty() {
                         c.draw_text(
                             &app.hotkey,
-                            RectF::new(row_r.x + row_r.w - 106.0, row_r.y + 3.0, 74.0, 17.0),
+                            RectF::new(row_r.x + row_r.w - 132.0, row_r.y + 3.0, 74.0, 17.0),
                             FontRole::Mono10,
                             th.text_secondary,
                             TextAlign::Right,
@@ -1057,6 +1057,19 @@ fn draw_sidebar_actions(
                     st.push_hit(row_r, UiAction::RunQuickApp(i), true);
 
                     if hov {
+                        let edit_r = RectF::new(row_r.x + row_r.w - 54.0, row_r.y + 9.0, 22.0, 22.0);
+                        let eh = hover_pt.map(|(x, y)| edit_r.contains(x, y)).unwrap_or(false);
+                        draw_icon_btn(
+                            c,
+                            st,
+                            th,
+                            edit_r,
+                            IconKind::Settings,
+                            false,
+                            false,
+                            eh,
+                            UiAction::EditQuickApp(i),
+                        );
                         let del_r = RectF::new(row_r.x + row_r.w - 28.0, row_r.y + 9.0, 22.0, 22.0);
                         let dh = hover_pt.map(|(x, y)| del_r.contains(x, y)).unwrap_or(false);
                         draw_icon_btn(
@@ -3066,7 +3079,14 @@ pub fn draw_active_overlay(
             st.push_hit(mr, UiAction::FocusField(FocusedField::None), false);
 
             c.draw_text(
-                tr(&lang, "QuickAppsAdd"),
+                tr(
+                    &lang,
+                    if st.editing_quick_app_index.is_some() {
+                        "QuickAppsEditTitle"
+                    } else {
+                        "QuickAppsAdd"
+                    },
+                ),
                 RectF::new(mr.x + 16.0, mr.y + 12.0, mw - 32.0, 22.0),
                 FontRole::Title13Semi,
                 th.text_primary,

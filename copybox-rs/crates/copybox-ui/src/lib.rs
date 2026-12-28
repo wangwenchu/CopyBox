@@ -282,8 +282,8 @@ mod tests {
         assert!(
             st.hit_zones
                 .iter()
-                .any(|z| z.action == UiAction::OpenAddQuickAppOverlay),
-            "actions page must expose the add quick app button"
+                .any(|z| z.action == UiAction::QuickAppPickFiles),
+            "actions page must expose the one-click add quick app button"
         );
         assert!(
             st.hit_zones
@@ -301,6 +301,34 @@ mod tests {
         assert_eq!(
             st.active_action_module, "quick_apps",
             "first visible module must be selected by default"
+        );
+        let first_app_rect = st
+            .hit_zones
+            .iter()
+            .find(|z| z.action == UiAction::RunQuickApp(0))
+            .map(|z| z.rect)
+            .expect("quick app row must exist");
+        gfx.render_offscreen_png(
+            360,
+            720,
+            1.5,
+            &out_dir.join("sidebar_actions_hover.png"),
+            |c| {
+                render_sidebar(
+                    c,
+                    &mut st,
+                    360.0,
+                    720.0,
+                    Some((first_app_rect.x + 40.0, first_app_rect.y + 20.0)),
+                );
+            },
+        )
+        .unwrap();
+        assert!(
+            st.hit_zones
+                .iter()
+                .any(|z| z.action == UiAction::EditQuickApp(0)),
+            "hovering a quick app must expose the edit button"
         );
         st.active_action_module = "scratchpad".to_string();
         st.actions_scroll_y = 0.0;
@@ -859,6 +887,7 @@ mod tests {
             "sidebar_dark.png",
             "sidebar_light.png",
             "sidebar_actions.png",
+            "sidebar_actions_hover.png",
             "sidebar_actions_filtered.png",
             "sidebar_add_quick_app.png",
             "sidebar_actions_edit.png",

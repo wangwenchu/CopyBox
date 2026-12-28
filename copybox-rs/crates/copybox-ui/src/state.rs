@@ -134,7 +134,8 @@ pub enum UiAction {
     OpenAddActionOverlay,
     RunQuickApp(usize),
     DeleteQuickApp(usize),
-    OpenAddQuickAppOverlay,
+    QuickAppPickFiles,
+    EditQuickApp(usize),
     BrowseQuickAppPath,
     AddQuickAppSave,
     CopyCommonText(usize),
@@ -269,6 +270,7 @@ pub struct AppState {
     pub add_quick_app_name: TextFieldState,
     pub add_quick_app_path: TextFieldState,
     pub add_quick_app_hotkey: TextFieldState,
+    pub editing_quick_app_index: Option<usize>,
 
     // Common Text editor fields
     pub common_text_editor_input: TextFieldState,
@@ -377,6 +379,7 @@ impl AppState {
             add_quick_app_name: TextFieldState::new(""),
             add_quick_app_path: TextFieldState::new(""),
             add_quick_app_hotkey: TextFieldState::new(""),
+            editing_quick_app_index: None,
             common_text_editor_input: TextFieldState::new(""),
             editing_common_text_index: None,
             list_scroll_y: 0.0,

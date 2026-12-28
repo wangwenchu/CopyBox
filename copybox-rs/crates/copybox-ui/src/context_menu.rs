@@ -9,8 +9,9 @@ use windows::Win32::Foundation::{HWND, POINT};
 use windows::Win32::System::Com::{CoCreateInstance, CoTaskMemFree, CLSCTX_ALL};
 use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
 use windows::Win32::UI::Shell::{
-    FileOpenDialog, FileSaveDialog, IFileOpenDialog, IFileSaveDialog, FOS_FORCEFILESYSTEM,
-    FOS_OVERWRITEPROMPT, FOS_PATHMUSTEXIST, FOS_PICKFOLDERS, SIGDN_FILESYSPATH,
+    FileOpenDialog, FileSaveDialog, IFileOpenDialog, IFileSaveDialog, IShellItemArray,
+    FOS_ALLOWMULTISELECT, FOS_FORCEFILESYSTEM, FOS_OVERWRITEPROMPT, FOS_PATHMUSTEXIST,
+    FOS_PICKFOLDERS, SIGDN_FILESYSPATH,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, CreatePopupMenu, DestroyMenu, GetCursorPos, MessageBoxW, SetForegroundWindow,
@@ -458,6 +459,52 @@ pub fn pick_open_file(hwnd: HWND, filter_name: &str, filter_spec: &str) -> Optio
         let item = dlg.GetResult().ok()?;
         let ps = item.GetDisplayName(SIGDN_FILESYSPATH).ok()?;
         pwstr_to_pathbuf(ps)
+    }
+}
+
+pub fn pick_open_files(hwnd: HWND, filter_name: &str, filter_spec: &str) -> Vec<PathBuf> {
+    unsafe {
+        let Ok(dlg): Result<IFileOpenDialog, _> =
+            CoCreateInstance(&FileOpenDialog, None, CLSCTX_ALL)
+        else {
+            return Vec::new();
+        };
+        let Ok(opts) = dlg.GetOptions() else {
+            return Vec::new();
+        };
+        if dlg
+            .SetOptions(opts | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST | FOS_ALLOWMULTISELECT)
+            .is_err()
+        {
+            return Vec::new();
+        }
+        let n = to_wide(filter_name);
+        let s = to_wide(filter_spec);
+        let filters = [COMDLG_FILTERSPEC {
+            pszName: PCWSTR(n.as_ptr()),
+            pszSpec: PCWSTR(s.as_ptr()),
+        }];
+        let _ = dlg.SetFileTypes(&filters);
+        if dlg.Show(hwnd).is_err() {
+            return Vec::new();
+        }
+        let Ok(items): Result<IShellItemArray, _> = dlg.GetResults() else {
+            return Vec::new();
+        };
+        let Ok(count) = items.GetCount() else {
+            return Vec::new();
+        };
+        let mut out = Vec::new();
+        for i in 0..count {
+            if let Ok(item) = items.GetItemAt(i) {
+                if let Ok(ps) = item.GetDisplayName(SIGDN_FILESYSPATH) {
+                    if let Some(p) = pwstr_to_pathbuf(ps) {
+                        out.push(p);
+                    }
+                }
+            }
+        }
+        out
     }
 }
 
