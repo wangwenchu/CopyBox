@@ -862,9 +862,17 @@ fn draw_sidebar_actions(
     let pills_area = RectF::new(area.x, pills_y, manage_r.x - 6.0 - area.x, pills_h);
     c.push_clip(pills_area);
     st.push_hit_clip(pills_area);
+    let pills = action_module_labels(&st.settings_mgr.settings, &lang, false);
+    let selected_module = if pills
+        .iter()
+        .any(|(_, module_id)| *module_id == st.active_action_module)
+    {
+        st.active_action_module.clone()
+    } else {
+        pills.first().map(|(_, id)| id.to_string()).unwrap_or_default()
+    };
+    st.active_action_module = selected_module.clone();
     let mut px = pills_area.x + pad - st.actions_pills_scroll_x;
-    let mut pills = vec![(tr(&lang, "ActionsAllModules").to_string(), "all")];
-    pills.extend(action_module_labels(&st.settings_mgr.settings, &lang, false));
     for (label, module_id) in pills {
         let pw = (c.gfx.measure_text_width(&label, FontRole::Ui115) + 18.0).max(42.0);
         let r = RectF::new(px, pills_y, pw, pills_h);
@@ -879,7 +887,7 @@ fn draw_sidebar_actions(
                 th,
                 r,
                 &label,
-                st.active_action_module == module_id,
+                selected_module == module_id,
                 false,
                 false,
                 hov,
@@ -919,7 +927,7 @@ fn draw_sidebar_actions(
 
     let module_order = st.settings_mgr.settings.normalized_action_module_order();
     for module_id in module_order {
-        if st.active_action_module != "all" && st.active_action_module != module_id {
+        if st.active_action_module != module_id {
             continue;
         }
         // Module: Quick launch apps

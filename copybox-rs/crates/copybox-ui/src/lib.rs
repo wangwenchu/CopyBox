@@ -276,18 +276,17 @@ mod tests {
             "quick app row must be clickable to launch"
         );
         assert!(
-            st.hit_zones
-                .iter()
-                .any(|z| z.action == UiAction::SelectActionModule("all".to_string())),
-            "actions page must expose the All module tab"
+            !st.hit_zones.iter().any(|z| matches!(
+                &z.action,
+                UiAction::SelectActionModule(cat) if cat == "all"
+            )),
+            "actions page must not expose an All module tab"
         );
-        assert!(
-            st.hit_zones
-                .iter()
-                .any(|z| z.action == UiAction::SelectActionModule("quick_apps".to_string())),
-            "actions page must expose quick launch module tab"
+        assert_eq!(
+            st.active_action_module, "quick_apps",
+            "first visible module must be selected by default"
         );
-        st.active_action_module = "quick_apps".to_string();
+        st.active_action_module = "scratchpad".to_string();
         st.actions_scroll_y = 0.0;
         gfx.render_offscreen_png(
             360,
@@ -302,14 +301,14 @@ mod tests {
         assert!(
             st.hit_zones
                 .iter()
-                .any(|z| z.action == UiAction::RunQuickApp(0))
+                .any(|z| z.action == UiAction::CopyScratchpad)
                 && !st
                     .hit_zones
                     .iter()
-                    .any(|z| z.action == UiAction::OpenAddActionOverlay),
+                    .any(|z| z.action == UiAction::RunQuickApp(0)),
             "selecting a module tab must show only that module"
         );
-        st.active_action_module = "all".to_string();
+        st.active_action_module = "quick_dir".to_string();
         st.actions_scroll_y = 0.0;
         gfx.render_offscreen_png(360, 720, 1.5, &out_dir.join("sidebar_actions.png"), |c| {
             render_sidebar(c, &mut st, 360.0, 720.0, None);

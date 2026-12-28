@@ -2950,7 +2950,7 @@ impl WindowHost {
                     .action_module_visible(module)
                     && self.state.active_action_module == module
                 {
-                    self.state.active_action_module = "all".to_string();
+                    self.state.active_action_module.clear();
                     self.state.actions_scroll_y = 0.0;
                 }
             }

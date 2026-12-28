@@ -389,7 +389,7 @@ impl AppState {
             actions_max_scroll: 0.0,
             actions_pills_scroll_x: 0.0,
             actions_pills_max_scroll: 0.0,
-            active_action_module: "all".to_string(),
+            active_action_module: String::new(),
             pills_scroll_x: 0.0,
             pills_max_scroll: 0.0,
             dragging_slider: None,
